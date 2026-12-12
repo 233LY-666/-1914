@@ -1,0 +1,37 @@
+/* First-turn onboarding: who you play, what to do next, how to launch. */
+.launch-notice{position:fixed;left:50%;top:10px;z-index:15;display:flex;gap:9px;align-items:center;max-width:calc(100vw - 24px);padding:8px 12px;border:1px solid #d8c9a1;border-radius:4px;background:#fbf4df;color:#6f5b33;font-size:11px;line-height:1.5;box-shadow:0 4px 18px #25261722;transform:translateX(-50%)}
+body.modal-open .launch-notice{display:none}
+.launch-notice strong{flex:none;color:#4d4021;font:13px var(--serif)}
+/* Toasts sit just above the time bar so they never cover the turn controls. */
+.toast-container{top:auto;bottom:101px;z-index:40}
+@media(max-width:760px){.toast-container{bottom:92px}}
+.player-home{display:flex;align-items:center;gap:7px;margin-left:18px;padding:6px 10px;border:1px solid #d9d6c8;border-radius:3px;background:#f4f2e9;color:#484f42;font-size:11px;white-space:nowrap}
+.player-home:hover{border-color:#aeb59d;background:#fff}
+.player-home span:first-child{color:#8a8776;font-size:10px}
+.player-home strong{font:15px var(--serif);font-weight:600;color:#33493b}
+.player-home span:last-child{color:#a2864f;font-size:12px}
+.turn-controls{position:sticky;top:0;z-index:6;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px;padding:11px 21px;border-bottom:1px solid #ded8c4;background:#f3ecda;box-shadow:0 5px 14px #3b352513}
+.turn-controls.has-event{background:#f4ead0}
+.turn-control-copy{display:flex;flex-direction:column;gap:3px;min-width:0}
+.turn-control-copy strong{flex:none;color:#8d7443;font-size:10px;letter-spacing:.05em}
+.turn-control-copy span{overflow:hidden;color:#4d4d3d;font:13px/1.4 var(--serif);text-overflow:ellipsis;white-space:nowrap}
+.turn-control-buttons{display:flex;flex:none;gap:6px}
+.turn-controls .button{padding:6px 9px;font-size:11px;white-space:nowrap}
+.turn-controls .button.primary{border-color:#3f5647;background:#3f5647;color:#f1ece0}
+.turn-controls .button.primary:hover{background:#33493a}
+.viewing-country{flex-basis:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:7px;border-top:1px dashed #d9d2bd;color:#7f7764;font-size:10px;line-height:1.45}
+.viewing-country button{flex:none;padding:3px 7px;border:1px solid #c7c2b0;border-radius:2px;background:#fbfaf5;color:#556252;font-size:10px}
+.country-choices{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin:14px 0}
+.country-choice{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:9px 8px;border:1px solid #e1ddd1;border-radius:3px;background:#fcfbf7;text-align:left;transition:border-color .15s,background .15s}
+.country-choice:hover{border-color:#b8b49e}
+.country-choice.selected{border-color:#8fa083;background:#eef1e6;box-shadow:inset 0 0 0 1px #8fa083}
+.country-choice .country-swatch{width:14px;height:9px}
+.country-choice strong{color:#434b3d;font:15px var(--serif)}
+.country-choice small{color:#90907f;font-size:9px}
+.country-start-summary{margin-top:10px;padding:11px 12px;border:1px solid #e4dfce;border-radius:3px;background:#f5f1e5}
+.country-start-summary strong{display:block;color:#48543f;font:16px var(--serif)}
+.country-start-summary span{display:block;margin-top:4px;color:#8a836f;font-size:10px}
+.country-start-summary p{margin:7px 0 0;color:#6b6d5e;font-size:11px;line-height:1.65}
+.advance-button.event-pending{border-color:#9c7434;background:#8c6a34}
+.advance-button.event-pending:hover:not(:disabled){background:#7a5a28}
+@media(max-width:760px){.player-home{margin-left:6px;padding:4px 6px;gap:4px}.player-home span:first-child{display:none}.player-home strong{font-size:13px}.launch-notice{top:auto;bottom:86px;font-size:10px;max-width:92vw;padding:6px 9px}.launch-notice strong{display:none}.turn-controls{padding:8px 12px;gap:6px}.turn-control-copy span{font-size:12px}.turn-controls .button{padding:5px 7px;font-size:10px}.country-choices{grid-template-columns:repeat(3,1fr);gap:5px}.country-choice{padding:7px 6px}.country-choice strong{font-size:13px}.modal .country-start-summary p{font-size:10px}}

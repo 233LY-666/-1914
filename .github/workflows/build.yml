@@ -1,0 +1,21 @@
+name: build
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  offline-page:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build single-file edition
+        run: python build.py --output dist/index.html
+      - name: Upload playable page
+        uses: actions/upload-artifact@v4
+        with:
+          name: jiyuan-1914-offline
+          path: dist/index.html

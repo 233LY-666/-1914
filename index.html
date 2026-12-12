@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#21372e">
+<title>纪元 · 1914 — 全球历史战略</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="interface.css">
+<link rel="stylesheet" href="onboarding.css">
+</head>
+<body>
+<div class="launch-notice" id="launch-notice" role="status"><strong>用浏览器打开，开始游玩</strong><span>如果地图按钮无法操作，请在文件卡片菜单选择「在默认应用中打开」，或下载后用 Edge、Chrome、Tabbit 打开此 HTML 文件。</span></div>
+<div class="app" id="app">
+  <nav class="rail" aria-label="主导航">
+    <a class="monogram" href="#" aria-label="纪元首页">纪</a>
+    <div class="rail-items">
+      <button class="rail-button active" id="nav-map" title="世界地图" aria-label="世界地图"><span class="rail-icon">◎</span><span>地图</span></button>
+      <button class="rail-button" id="nav-government" title="国政与发展" aria-label="国政与发展"><span class="rail-icon institution">▥</span><span>国政</span></button>
+      <button class="rail-button" id="nav-history" title="历史纪事" aria-label="历史纪事"><span class="rail-icon">▤</span><span>纪事</span><i class="notice-dot" id="event-dot"></i></button>
+      <div class="rail-divider"></div>
+      <button class="rail-button" id="nav-editor" title="剧本编辑器" aria-label="剧本编辑器"><span class="rail-icon">⌘</span><span>编辑</span></button>
+    </div>
+    <button class="rail-button help-button" id="help-button" aria-label="玩法说明"><span class="help-symbol">?</span><span>帮助</span></button>
+    
+  </nav>
+  <header class="topbar">
+    <div class="wordmark"><span class="brand-cn">纪元</span><span class="brand-en">THE SOVEREIGN ATLAS</span></div>
+    <span class="header-divider"></span>
+    <button class="player-home" id="player-home" title="回到我的国家"><span>你执政的国家</span><strong id="player-country">法国</strong><span aria-hidden="true">⌖</span></button>
+    <div class="header-actions">
+      <span class="local-indicator"><i></i>离线 · 单人</span>
+      <button class="button button-light compact" id="save-button"><span aria-hidden="true">⇩</span> 保存进度</button>
+      <button class="button button-light compact" id="load-button">载入</button>
+      <button class="round-button" id="sources-button" aria-label="史料与制作说明" title="史料与制作说明">ⓘ</button>
+    </div>
+  </header>
+  <main class="main-map" id="main-map">
+    <div class="map-toolbar">
+      <div class="map-heading"><div class="eyebrow" id="projection-label">罗宾逊投影 · 全球</div><h1>世界地图<span id="heading-year">1914</span></h1></div>
+      <div class="map-tools">
+        <div class="segmented" role="group" aria-label="地图模式">
+          <button class="selected" data-mode="political" aria-pressed="true">政治</button>
+          <button data-mode="terrain" aria-pressed="false">地形</button>
+          <button data-mode="economy" aria-pressed="false">经济</button>
+        </div>
+        <div class="search-container"><span class="search-symbol" aria-hidden="true">⌕</span><input id="country-search" aria-label="查找国家" placeholder="查找国家…" autocomplete="off"><kbd>/</kbd><div class="search-results hidden" id="search-results" role="listbox" aria-label="国家搜索结果"></div></div>
+      </div>
+    </div>
+    <div class="map-surface" id="map-surface">
+      <canvas id="world-map" aria-label="可缩放世界地图，拖动平移，滚轮缩放，点击国家查看，F 重置视角" tabindex="0"></canvas>
+      <div class="map-caption"><span class="live-dot"></span><span id="map-caption-text">1914 年 · 政治版图</span><span class="caption-rule"></span><span id="map-region-count">正在绘制世界</span></div>
+      <div class="map-tooltip hidden" id="map-tooltip"></div>
+      <div class="map-guide" id="map-guide">拖动平移<span>·</span>滚轮缩放<span>·</span>点击国家</div>
+      <div class="map-scale"><div class="scale-bar"></div><span id="scale-text">4,000 km</span></div>
+      <div class="map-controls">
+        <button id="zoom-in" aria-label="放大地图" title="放大">+</button>
+        <span id="zoom-percent">100%</span>
+        <button id="zoom-out" aria-label="缩小地图" title="缩小">−</button>
+        <span class="control-divider"></span>
+        <button id="reset-view" class="reset-button" aria-label="重置世界视角" title="重置世界视角">⌖</button>
+      </div>
+      <button class="legend-toggle" id="legend-toggle" aria-expanded="true">图例 <span>⌃</span></button>
+      <div class="map-legend" id="map-legend"></div>
+    </div>
+    <div class="map-status"><span><i class="tiny-cross">✧</i> <span id="map-coordinate">指向地图可查看经纬度</span></span><button id="focus-player">⌖ 定位执政国</button><span class="status-source">历史国界 · 全球概览</span></div>
+  </main>
+  <aside class="country-panel" id="country-panel" aria-label="国家档案"></aside>
+  <footer class="timebar">
+    <div class="date-block"><span class="year" id="year-label">1914</span><div><strong id="date-label">1 月 1 日</strong><span class="paused"><i></i>回合制 · 已暂停</span></div></div>
+    <div class="timeline"><div class="timeline-top"><span id="season-label">新年的序章</span><span>每回合一个月</span></div><div class="month-track" id="month-track"></div></div>
+    <button class="button advance-button" id="advance-button"><div><span>推进一个月</span><small id="next-date">下一回合 · 1914.02</small></div><span class="advance-arrow">→</span></button>
+  </footer>
+</div>
+<div class="modal-backdrop hidden" id="modal-backdrop"><section class="modal" id="modal" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="modal-title"></section></div>
+<aside class="editor-panel hidden" id="editor-panel" aria-label="剧本编辑器"></aside>
+<div class="toast-container" id="toast-container" role="status" aria-live="polite"></div>
+<input type="file" accept=".json,application/json" id="import-input" class="hidden">
+<!-- ATLAS_ASSETS -->
+<script src="geography.js"></script>
+<script src="simulation.js"></script>
+<script src="trade.js"></script>
+<script src="map.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
