@@ -498,6 +498,7 @@
     if (record(raw.baseOwners)) state.baseOwners = ownerMap(raw.baseOwners);
     state.owners = { ...state.scenario.owners, ...ownerMap(raw.owners) };
     if (record(raw.trade)) state.trade = copy(raw.trade);
+    if (record(raw.war)) state.war = copy(raw.war);
     for (const key of ['log', 'assessments', 'terms']) {
       state[key] = (Array.isArray(raw[key]) ? raw[key] : []).filter(record).map(copy);
     }

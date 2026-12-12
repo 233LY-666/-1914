@@ -114,6 +114,7 @@
   } catch {
     setTimeout(() => toast('上次自动存档无法读取，已打开初始剧本。', 'error'), 50);
   }
+  if (window.ATLAS_WAR) window.ATLAS_WAR.init(state);
   let selected = state.player,
     selectedRegion = null,
     modalView = null,
@@ -270,6 +271,43 @@
     $('country-start-summary').innerHTML = `<strong>你将执政${escape(country.name)}</strong><span>首都 ${escape(country.capital)} · ${escape(country.government)}</span><p>${escape(country.economy)}</p>`;
     $('start-country-button').textContent = `开始执政${country.short} →`;
   }
+  function warSection() {
+    const war = window.ATLAS_WAR;
+    if (!war) return '';
+    const status = war.status(state, state.player);
+    const enemies = status.enemies;
+    const corps = status.armies
+      .slice()
+      .sort((a, b) => b.divisions - a.divisions)
+      .map((army) => {
+        const region = regionById.get(army.region);
+        const targets = war
+          .neighbourList(army.region)
+          .filter((id) => {
+            const owner = war.ownerOf(state, id);
+            return owner !== state.player && war.atWar(state, state.player, owner);
+          })
+          .slice(0, 3);
+        const targetButtons = targets
+          .map(
+            (id) =>
+              `<button class="corps-target" data-cmd="attack" data-army="${escape(army.id)}" data-region="${escape(id)}">进攻 ${escape(regionById.get(id)?.name || id)}</button>`
+          )
+          .join('');
+        return `<div class="corps-row"><div class="corps-head"><span class="corps-name">${escape(army.name)}</span><span class="corps-stat">${army.divisions} 师 · 士气 ${Math.round(army.morale)}</span></div><div class="corps-meta">驻 ${escape(region?.name || army.region)} · 补给 ${Math.round(army.supply)}%</div>${targetButtons ? `<div class="corps-targets">${targetButtons}</div>` : enemies.length ? '' : '<div class="corps-hint">与邻国交战后方可进攻</div>'}</div>`;
+      })
+      .join('');
+    const recruit = war.canRecruit(state);
+    const belligerents = uniqueOwners()
+      .filter((code) => code !== state.player)
+      .slice(0, 40)
+      .map(
+        (code) =>
+          `<button class="war-declare" data-cmd="declare" data-id="${escape(code)}" title="向${escape(shownCountry(code).short)}宣战">${escape(shownCountry(code).short)}</button>`
+      )
+      .join('');
+    return `<div class="panel-section war-section"><div class="section-heading"><span>陆军</span><small>${status.divisions} 师 · ${status.provinces} 个地区</small></div><div class="war-status"><span>交战：${enemies.length ? enemies.map((code) => escape(shownCountry(code).short)).join('、') : '无'}</span><span>伤亡：${fmt(status.casualties)} 师</span><span>兵员：${fmt(status.manpower)}</span></div><div class="corps-list">${corps || '<div class="corps-hint">尚无军团。征召一支开始作战。</div>'}</div><div class="war-actions"><button class="button compact" data-cmd="recruit" ${recruit.ok ? '' : 'disabled'} title="${escape(recruit.ok ? '以 12 国库组建 6 个师' : recruit.message)}">征召军团 · 12</button><details class="war-declare-box"><summary>宣战…</summary><div class="war-declare-list">${belligerents}</div></details></div>${status.lastBattle ? `<div class="battle-card ${status.lastBattle.won ? 'won' : 'lost'}"><div class="battle-title">${escape(status.lastBattle.regionName)} · ${status.lastBattle.won ? '攻占' : '受阻'}</div><div class="battle-nums">战力 ${fmt(status.lastBattle.attackPower)} 对 ${fmt(status.lastBattle.defendPower)}　比值 ${status.lastBattle.ratio}　地形 ${escape(status.lastBattle.terrain)}</div><div class="battle-loss">损失 ${status.lastBattle.losses.attacker} 个师 · 敌方 ${status.lastBattle.losses.defender}</div></div>` : ''}</div>`;
+  }
   function renderPanel() {
     const host = $('country-panel'),
       c = shownCountry(selected),
@@ -292,7 +330,7 @@
       const mandate = goal
         ? `<button class="objective-card goal-card" data-cmd="government"><div class="objective-title">${escape(goal.label)}</div><div class="objective-progress"><i style="width:${clamp((goal.value / Math.max(1, goal.target)) * 100, 0, 100)}%"></i></div><div class="objective-meta"><span>当前 / 目标</span><span>${fmt(goal.value)} / ${fmt(goal.target)}</span></div></button>`
         : '';
-      content = `<div class="panel-section ledger-section">${ledger}<button class="ledger-link" data-cmd="government">${forecast.net >= 0 ? '预计本月结余' : '预计本月收支'} ${forecast.net >= 0 ? '+' : ''}${fmt(forecast.net)} <span>内阁与国策 →</span></button></div><div class="panel-section"><div class="section-heading"><span>内阁公文</span><small>${state.queue.length ? `${state.queue.length} 件待议` : '本月已阅'}</small></div><button class="dispatch" data-cmd="${ev ? 'event' : 'history'}"${ev ? ` data-event-id="${escape(ev.id)}"` : ''}><span class="dispatch-icon">✉</span><span class="dispatch-main"><small>${ev ? '待你裁决' : '执政纪事'}</small><strong>${escape(ev?.title || '查阅本月纪事')}</strong></span><span class="dispatch-chevron">›</span></button></div>${goal ? `<div class="panel-section"><div class="section-heading"><span>任期目标</span><small>${goals.filter((g) => g.done).length} / ${goals.length} 已达成</small></div>${mandate}</div>` : ''}`;
+      content = `<div class="panel-section ledger-section">${ledger}<button class="ledger-link" data-cmd="government">${forecast.net >= 0 ? '预计本月结余' : '预计本月收支'} ${forecast.net >= 0 ? '+' : ''}${fmt(forecast.net)} <span>内阁与国策 →</span></button></div><div class="panel-section"><div class="section-heading"><span>内阁公文</span><small>${state.queue.length ? `${state.queue.length} 件待议` : '本月已阅'}</small></div><button class="dispatch" data-cmd="${ev ? 'event' : 'history'}"${ev ? ` data-event-id="${escape(ev.id)}"` : ''}><span class="dispatch-icon">✉</span><span class="dispatch-main"><small>${ev ? '待你裁决' : '执政纪事'}</small><strong>${escape(ev?.title || '查阅本月纪事')}</strong></span><span class="dispatch-chevron">›</span></button></div>${warSection()}${goal ? `<div class="panel-section"><div class="section-heading"><span>任期目标</span><small>${goals.filter((g) => g.done).length} / ${goals.length} 已达成</small></div>${mandate}</div>` : ''}`;
     } else if (!neutral.has(selected)) {
       content = `<div class="panel-section ledger-section">${ledger}</div><div class="panel-section"><div class="section-heading"><span>国家概况</span><small>${owned} 个地图地区</small></div><p class="country-description">${escape(c.economy || '该国家可从历史剧本中选择执政，运用预算发展产业并应对国际事件。')}</p></div><button class="button govern-this" data-cmd="trade">${window.ATLAS_TRADE.offer(state, selected).existing ? '查看商约' : '洽谈商约'} <span>→</span></button><button class="quiet-button" data-cmd="switch-player">以${escape(c.short)}开局</button><span class="quiet-divider"> / </span><button class="quiet-button" data-cmd="return-player">返回执政国</button>`;
     } else {
@@ -460,9 +498,12 @@
       toast(out.message, 'error');
       return;
     }
+    // Resolve the enemy's month after the player has finished their own orders.
+    const warReport = window.ATLAS_WAR ? window.ATLAS_WAR.tick(state) : [];
     if (state.assessments.length > oldCount) lastQuarter = state.assessments.at(-1);
     autoSave();
     render();
+    if (warReport.length) toast(warReport.join('；'), 'error');
     if (S.currentEvent(state)) showEvent();
     else if (lastQuarter) showQuarter();
     else toast(`${plainDate(monthOf(state))}，新一月的预算已到账。`);
@@ -515,7 +556,7 @@
     modal(
       '在世界地图上执政',
       '玩法手册  /  FIELD GUIDE',
-      `<div class="help-list"><div><b>选择国家</b><p>点击地图或搜索国名。初始执政法国，其他国家档案中有「以该国开局」按钮。</p></div><div><b>度过一个月</b><p>在「国政」中选一项国策，或保留预算。打开内阁公文，权衡每个决议的数值后果。点击「推进一个月」结算收支。</p></div><div><b>达成任期目标</b><p>预算、产业、发展与民心会影响每季评估。任期目标完成后可以继续执政。各国的产业起点与专属事件不同。</p></div><div><b>编写自己的剧本</b><p>「编辑」可以修改起始年月、资金、地区归属以及事件。保存剧本，再选择「以此开局」。可将剧本或存档导出给别人。</p></div></div><div class="shortcut-list"><span><kbd>/</kbd>查找国家</span><span><kbd>F</kbd>重置地图</span><span><kbd>＋ / −</kbd>缩放</span><span><kbd>Esc</kbd>关闭面板</span></div>`
+      `<div class="help-list"><div><b>选择国家</b><p>点击地图或搜索国名。初始执政法国，其他国家档案中有「以该国开局」按钮。</p></div><div><b>指挥陆军</b><p>右侧「陆军」列出你的军团。先向邻国宣战，军团所在省旁边出现可进攻的目标，点一下就打。打赢占领该地区，地图颜色随之改变；打输要付出血的代价。</p></div><div><b>兵棋规则</b><p>每个军团每月只能行动一次。一次进攻最多投入 15 个师，防守方阵线只能容纳 10 个师，所以集中兵力才能突破。山地、丘陵会削弱进攻方。补给耗尽会掉兵，士气低下的部队会崩。</p></div><div><b>征召与补充</b><p>「征召军团」花 12 国库换 6 个师，落在首都所在省。打光的部队会从兵员池自动补充，兵员耗尽就只能停战。</p></div><div><b>度过一个月</b><p>在「国政」中选一项国策，处理内阁公文，然后点「结束本月」。敌方会在月末反攻。</p></div><div><b>编写剧本</b><p>「编辑」可以改起始年月、资金、地区归属与事件。保存后「以此开局」。</p></div></div><div class="shortcut-list"><span><kbd>/</kbd>查找国家</span><span><kbd>F</kbd>重置地图</span><span><kbd>＋ / −</kbd>缩放</span><span><kbd>Esc</kbd>关闭面板</span></div>`
     );
   }
   function showSources() {
@@ -574,6 +615,7 @@
     if (hasCampaign) saveLocal('previous', makeSave());
     state = game;
     hasCampaign = true;
+    if (window.ATLAS_WAR) window.ATLAS_WAR.init(state);
     selected = state.player;
     selectedRegion = null;
     lastQuarter = null;
@@ -1070,6 +1112,34 @@
       case 'act':
         takeAction(btn.dataset.id);
         break;
+      case 'declare': {
+        const target = btn.dataset.id;
+        const out = window.ATLAS_WAR.declare(state, state.player, target);
+        toast(out.message, out.ok ? 'success' : 'error');
+        if (out.ok) {
+          autoSave();
+          render();
+        }
+        break;
+      }
+      case 'attack': {
+        const out = window.ATLAS_WAR.fight(state, btn.dataset.army, btn.dataset.region);
+        toast(out.message, out.ok ? 'success' : 'error');
+        if (out.ok) {
+          autoSave();
+          render();
+        }
+        break;
+      }
+      case 'recruit': {
+        const out = window.ATLAS_WAR.recruit(state);
+        toast(out.message, out.ok ? 'success' : 'error');
+        if (out.ok) {
+          autoSave();
+          render();
+        }
+        break;
+      }
       case 'event':
         showEvent(btn.dataset.eventId);
         break;

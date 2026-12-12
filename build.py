@@ -10,13 +10,13 @@ SOURCE_DIR = Path(__file__).resolve().parent
 
 def bundle(source, target, geographic_source=None):
     page = (source / 'index.html').read_text(encoding='utf-8')
-    for filename in ['styles.css', 'interface.css', 'onboarding.css']:
+    for filename in ['styles.css', 'interface.css', 'onboarding.css', 'war.css']:
         page = page.replace(f'<link rel="stylesheet" href="{filename}">',
                             '<style>\n' + (source / filename).read_text(encoding='utf-8') + '\n</style>')
     images = {name: 'data:image/jpeg;base64,' + b64encode((source / f'atlas-{name}.jpg').read_bytes()).decode('ascii')
               for name in ['paris', 'milan']}
     page = page.replace('<!-- ATLAS_ASSETS -->', '<script>window.ATLAS_ASSETS=' + json.dumps(images) + ';</script>')
-    for filename in ['geography.js', 'simulation.js', 'trade.js', 'map.js', 'app.js']:
+    for filename in ['geography.js', 'borders.js', 'simulation.js', 'trade.js', 'war.js', 'map.js', 'app.js']:
         path = geographic_source if filename == 'geography.js' and geographic_source else source / filename
         script = path.read_text(encoding='utf-8-sig').replace('</script', '<\\/script')
         page = page.replace(f'<script src="{filename}"></script>', '<script>\n' + script + '\n</script>')
@@ -25,8 +25,8 @@ def bundle(source, target, geographic_source=None):
 
 
 def sources_bundle(source, target):
-    files = ['index.html', 'styles.css', 'interface.css', 'onboarding.css', 'map.js', 'app.js',
-             'geography.js', 'simulation.js', 'trade.js', 'atlas-paris.jpg', 'atlas-milan.jpg', 'build.py']
+    files = ['index.html', 'styles.css', 'interface.css', 'onboarding.css', 'war.css', 'map.js', 'app.js',
+             'geography.js', 'borders.js', 'simulation.js', 'trade.js', 'war.js', 'atlas-paris.jpg', 'atlas-milan.jpg', 'build.py']
     with ZipFile(target, 'w', ZIP_DEFLATED, compresslevel=7) as archive:
         for filename in files:
             archive.write(source / filename, 'atlas1914/' + filename)

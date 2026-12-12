@@ -1,0 +1,32 @@
+/* War layer: corps list, front lines, battle reports. */
+/* Toasts belong over the map, not on top of the war panel. */
+.toast-container{right:auto;left:96px;bottom:104px;align-items:flex-start}
+@media(max-width:760px){.toast-container{left:64px;bottom:88px}}
+.war-section .section-heading{margin-bottom:8px}
+.war-status{display:flex;flex-wrap:wrap;gap:5px 12px;margin-bottom:9px;padding:7px 9px;border:1px solid #e2ddcb;border-radius:3px;background:#f4f1e5;color:#77745f;font-size:10px}
+.war-status span{white-space:nowrap}
+.corps-list{display:flex;flex-direction:column;gap:6px}
+.corps-row{padding:8px 9px;border:1px solid #e3ded0;border-radius:3px;background:#fcfbf6}
+.corps-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.corps-name{color:#4b5647;font:13px var(--serif);font-weight:600}
+.corps-stat{flex:none;color:#7d8a72;font-size:10px}
+.corps-meta{margin-top:3px;color:#8f8b7a;font-size:9px}
+.corps-targets{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.corps-target{padding:4px 7px;border:1px solid #cbbda0;border-radius:2px;background:#f6efdd;color:#7a6234;font-size:9px}
+.corps-target:hover{border-color:#a98d4f;background:#f1e6c8}
+.corps-hint{margin-top:5px;color:#a09a86;font-size:9px}
+.war-actions{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-top:8px}
+.war-declare-box{margin-left:auto;color:#8b6a55;font-size:10px}
+.war-declare-box summary{cursor:pointer;white-space:nowrap}
+.war-declare-list{display:flex;flex-wrap:wrap;gap:4px;max-width:230px;margin-top:6px;padding:6px;border:1px solid #e4d9cb;border-radius:3px;background:#fbf6ef}
+.war-declare{padding:3px 6px;border:1px solid #dfd3c2;border-radius:2px;background:#fdfaf4;color:#7d5f47;font-size:9px}
+.war-declare:hover{border-color:#b99a78;background:#f8efe1}
+.battle-card{margin-top:9px;padding:9px 10px;border-left:3px solid #a89165;border-radius:2px;background:#f6f2e6}
+.battle-card.won{border-left-color:#6d8b62;background:#eff3e8}
+.battle-card.lost{border-left-color:#a86a55;background:#f8eee8}
+.battle-title{color:#4b5342;font:13px var(--serif);font-weight:600}
+.battle-nums{margin-top:3px;color:#7c7a68;font-size:10px}
+.battle-loss{margin-top:2px;color:#8b8777;font-size:9px}
+/* map markers */
+.map-surface .army-marker{position:absolute;z-index:4;transform:translate(-50%,-50%);pointer-events:none}
+@media(max-width:760px){.war-status{font-size:9px}.corps-target{font-size:8px;padding:3px 5px}}

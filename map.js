@@ -569,6 +569,7 @@
       ctx.restore();
       ctx.save();
       ctx.setTransform(d, 0, 0, d, 0, 0);
+      this.drawArmies(ctx);
       this.drawRoutes(ctx);
       this.drawLabels(ctx);
       this.drawCompass(ctx);
@@ -624,6 +625,49 @@
       ctx.globalAlpha = this.mode === 'terrain' ? 0.92 : 0.57;
       ctx.drawImage(this.reliefTexture, -180, -worldHeight, 360, 2 * worldHeight);
       ctx.restore();
+    }
+    drawArmies(ctx) {
+      const war = window.ATLAS_WAR;
+      if (!war) return;
+      const state = this.readState();
+      let armies = [];
+      try {
+        armies = Object.values(state.war?.armies || {});
+      } catch {
+        return;
+      }
+      if (!armies.length) return;
+      const byRegion = new Map();
+      for (const army of armies) {
+        if (army.divisions <= 0) continue;
+        if (!byRegion.has(army.region)) byRegion.set(army.region, []);
+        byRegion.get(army.region).push(army);
+      }
+      const player = state.player;
+      for (const [regionId, group] of byRegion) {
+        const item = this.items.find((entry) => entry.region.id === regionId);
+        if (!item) continue;
+        const point = this.position(project(...item.anchor));
+        if (point[0] < 12 || point[0] > this.w - 12 || point[1] < 12 || point[1] > this.h - 12)
+          continue;
+        const mine = group.some((army) => army.owner === player);
+        const divisions = group.reduce((n, army) => n + army.divisions, 0);
+        const owner = group[0].owner;
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(point[0] - 15, point[1] - 8, 30, 16, 3);
+        ctx.fillStyle = mine ? 'rgba(58,84,62,.92)' : 'rgba(126,74,58,.9)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(250,246,232,.85)';
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
+        ctx.fillStyle = '#fbf6e8';
+        ctx.font = '10px "Segoe UI",sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(divisions), point[0], point[1] + 0.5);
+        ctx.restore();
+      }
     }
     drawRoutes(ctx) {
       const state = this.readState(),
