@@ -397,9 +397,45 @@
     return events.sort((a, b) => serial(a.date) - serial(b.date));
   }
 
+  // Event packs live in events/*.js and register as ATLAS_EVENTS_<year>.
+  // Each row is the compact tuple: [id, date, title, body, countries, sourceTitle, sourceUrl, options]
+  function packEvents() {
+    const out = [], seen = new Set();
+    for (const key of Object.keys(root)) {
+      if (!/^ATLAS_EVENTS_\d{4}$/.test(key)) continue;
+      const rows = root[key];
+      if (!Array.isArray(rows)) continue;
+      for (const row of rows) {
+        if (!Array.isArray(row) || row.length < 8) continue;
+        const [id, date, title, body, countries, srcTitle, srcUrl, options] = row;
+        const key2 = String(id || '');
+        if (!key2 || seen.has(key2) || !validDate(date)) continue;
+        seen.add(key2);
+        const opts = (Array.isArray(options) ? options : [])
+          .filter(Array.isArray)
+          .map(([label, effects]) => ({ label: String(label), effects: record(effects) ? { ...effects } : {}, fictional: true }));
+        if (opts.length < 2) continue;
+        out.push({
+          id: key2,
+          date,
+          title: String(title || ''),
+          body: String(body || ''),
+          historical: true,
+          fictionNotice: '正文概述史实。以下均为架空策略选项，效果是游戏推演。',
+          source: { title: String(srcTitle || '史实综述'), url: String(srcUrl || '') },
+          countries: countries
+            ? String(countries).split(',').map(c => codeOf(c.trim())).filter(Boolean)
+            : [],
+          options: opts,
+        });
+      }
+    }
+    return out;
+  }
+
   function defaultScenario() {
     return { id: 'opening-1914', name: '1914 · 风暴前的世界', start: '1914-01', treasury: 100, owners: {},
-      events: copy(HISTORICAL_EVENTS), description: '每回合一月。史料记录当时发生的事，选择与数值属于本局推演。' };
+      events: [...copy(HISTORICAL_EVENTS), ...packEvents()], description: '每回合一月。史料记录当时发生的事，选择与数值属于本局推演。' };
   }
 
   function normalizedScenario(input, profile) {
