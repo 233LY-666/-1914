@@ -5,7 +5,20 @@ const path = require('path');
 
 global.window = global;
 require('./geography.js');
-global.ATLAS_BORDERS = JSON.parse(fs.readFileSync(path.join(__dirname, 'borders.json'), 'utf8'));
+// borders.json is a build artefact; the repo ships borders.js.
+{
+  const jsonPath = path.join(__dirname, 'borders.json');
+  const jsPath = path.join(__dirname, 'borders.js');
+  if (fs.existsSync(jsonPath)) {
+    global.ATLAS_BORDERS = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
+  } else if (fs.existsSync(jsPath)) {
+    global.ATLAS_BORDERS = JSON.parse(
+      fs.readFileSync(jsPath, 'utf8').replace(/^window\.ATLAS_BORDERS\s*=\s*/, '').replace(/;\s*$/, '')
+    );
+  } else {
+    throw new Error('neither borders.json nor borders.js found');
+  }
+}
 
 const dir = path.join(__dirname, 'events');
 const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /^events-\d{4}\.js$/.test(f)) : [];
