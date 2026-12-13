@@ -5,15 +5,28 @@ on:
   workflow_dispatch:
 
 jobs:
-  offline-page:
+  test-and-build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Regression suite (events, 65 countries, tech, war, saves)
+        run: node test/run.js
+
+      - name: Event schema and effect ranges
+        run: node validate-events.js
+
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+
       - name: Build single-file edition
         run: python build.py --output dist/index.html
+
       - name: Upload playable page
         uses: actions/upload-artifact@v4
         with:

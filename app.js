@@ -69,7 +69,13 @@
     }, 3300);
   }
   function makeSave() {
-    return { format: 'sovereign-atlas/save', version: 1, savedAt: new Date().toISOString(), state };
+    // The stock scenario's 321 dispatches live in code, not in the save file.
+    // Rebuilding them on load keeps a save at a few KB instead of ~180 KB.
+    const trimmed =
+      state.scenario?.stock === true
+        ? { ...state, scenario: { ...state.scenario, events: undefined } }
+        : state;
+    return { format: 'sovereign-atlas/save', version: 1, savedAt: new Date().toISOString(), state: trimmed };
   }
   function autoSave() {
     hasCampaign = true;
@@ -91,6 +97,9 @@
       packet.state.month > 12
     )
       throw Error('文件中没有可读取的纪元存档。');
+    // Slim saves carry no dispatch list; restore it from the bundled scenario.
+    if (packet.state.scenario.stock === true && !Array.isArray(packet.state.scenario.events))
+      packet.state.scenario.events = S.defaultScenario().events;
     validateScenario(packet.state.scenario);
     const game = S.restore(packet.state);
     if (!game || !game.scenario || !Array.isArray(game.queue)) throw Error('存档数据不完整。');

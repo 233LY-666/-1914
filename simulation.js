@@ -434,15 +434,16 @@
   }
 
   function defaultScenario() {
-    return { id: 'opening-1914', name: '1914 · 风暴前的世界', start: '1914-01', treasury: 100, owners: {},
+    return { id: 'opening-1914', stock: true, name: '1914 · 风暴前的世界', start: '1914-01', treasury: 100, owners: {},
       events: [...copy(HISTORICAL_EVENTS), ...packEvents()], description: '每回合一月。史料记录当时发生的事，选择与数值属于本局推演。' };
   }
 
   function normalizedScenario(input, profile) {
     const raw = record(input) ? input : {};
-    const result = { id: String(raw.id || 'opening-1914'), name: String(raw.name || '1914 · 风暴前的世界'),
+    const stock = raw.stock === true;
+    const result = { id: String(raw.id || 'opening-1914'), stock, name: String(raw.name || '1914 · 风暴前的世界'),
       start: validDate(raw.start) ? raw.start : '1914-01', treasury: clamp(number(raw.treasury, profile.initial.treasury), 0, cashLimit),
-      owners: ownerMap(raw.owners), events: normalizedEvents(Array.isArray(raw.events) ? raw.events : HISTORICAL_EVENTS),
+      owners: ownerMap(raw.owners), events: normalizedEvents(Array.isArray(raw.events) ? raw.events : (stock ? defaultScenario().events : HISTORICAL_EVENTS)),
       description: String(raw.description || '每回合一月。史料记录当时发生的事，选择与数值属于本局推演。') };
     // Explicit scenario-wide budget overrides are optional. A changed treasury never changes the tax base.
     for (const key of ['monthlyIncome', 'monthlyExpense']) {

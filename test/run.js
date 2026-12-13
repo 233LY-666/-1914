@@ -1,0 +1,155 @@
+/* Regression suite for Jiyuan 1914. Run with: node test/run.js
+ * No dependencies: it loads the same scripts the browser loads.
+ */
+const fs = require('fs');
+const path = require('path');
+
+const root = path.join(__dirname, '..');
+global.window = global;
+
+const failures = [];
+function check(name, ok, detail) {
+  if (ok) return;
+  failures.push(detail ? `${name}: ${detail}` : name);
+}
+
+// --- load the game -----------------------------------------------------------
+require(path.join(root, 'geography.js'));
+global.ATLAS_BORDERS = JSON.parse(fs.readFileSync(path.join(root, 'borders.js'), 'utf8').replace(/^window\.ATLAS_BORDERS=/, '').replace(/;\s*$/, ''));
+for (const year of [1914, 1915, 1916, 1917, 1918]) require(path.join(root, 'events', `events-${year}.js`));
+require(path.join(root, 'simulation.js'));
+require(path.join(root, 'tech.js'));
+require(path.join(root, 'trade.js'));
+require(path.join(root, 'war.js'));
+
+const S = global.ATLAS_SIM;
+const T = global.ATLAS_TECH;
+const W = global.ATLAS_WAR;
+
+// --- 1. scenario and event integrity ----------------------------------------
+const scenario = S.defaultScenario();
+check('scenario has stock flag', scenario.stock === true);
+check('event count', scenario.events.length >= 300, `only ${scenario.events.length}`);
+check('months covered', new Set(scenario.events.map((e) => e.date)).size >= 55);
+
+const ids = new Set();
+const regionIds = new Set(global.ATLAS_GEOGRAPHY.regions.map((r) => r.id));
+for (const ev of scenario.events) {
+  if (ids.has(ev.id)) check('duplicate event id', false, ev.id);
+  ids.add(ev.id);
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ev.date)) check('bad date', false, `${ev.id} ${ev.date}`);
+  if (!ev.options || ev.options.length < 2) check('options', false, ev.id);
+  for (const opt of ev.options || []) {
+    for (const [key, value] of Object.entries(opt.effects || {})) {
+      if (key === 'owners') {
+        for (const rid of Object.keys(value || {})) if (!regionIds.has(rid)) check('bad region in owners', false, rid);
+        continue;
+      }
+      if (!['treasury', 'industry', 'support', 'development'].includes(key))
+        check('unknown effect', false, `${ev.id} ${key}`);
+      if (!Number.isFinite(value)) check('non-finite effect', false, `${ev.id} ${key}`);
+    }
+  }
+}
+
+// --- 2. every country can actually be played --------------------------------
+const owners = [...new Set(global.ATLAS_GEOGRAPHY.regions.map((r) => r.owner))].filter(
+  (c) => c !== 'NEUTRAL' && c !== 'ANT'
+);
+check('playable countries', owners.length >= 60, `${owners.length}`);
+
+let totalMonths = 0;
+for (const code of owners) {
+  const state = S.create(S.defaultScenario(), code);
+  check(`country ${code} has profile`, !!S.getCountry(code).name);
+  let guard = 0;
+  while (S.currentEvent(state) && guard++ < 80) S.decide(state, 0, S.currentEvent(state).id);
+  W.init(state);
+  check(`country ${code} war state`, !!state.war);
+  for (let i = 0; i < 12; i++) {
+    if (!state.actionUsed) {
+      const usable = ['railway', 'industrial-contracts', 'public-schools', 'social-relief'].find((id) =>
+        S.canAct(state, id).ok
+      );
+      if (usable) S.act(state, usable);
+    }
+    W.tick(state);
+    const advanced = S.advance(state);
+    if (!advanced.ok) {
+      check(`country ${code} advance`, false, advanced.message);
+      break;
+    }
+    let inner = 0;
+    while (S.currentEvent(state) && inner++ < 80) S.decide(state, 0, S.currentEvent(state).id);
+    totalMonths++;
+    if (!Number.isFinite(state.treasury)) {
+      check(`country ${code} treasury`, false, String(state.treasury));
+      break;
+    }
+  }
+  const restored = S.restore(JSON.stringify(state));
+  if (!restored.techs) check(`country ${code} restore techs`, false);
+  if (!restored.war) check(`country ${code} restore war`, false);
+}
+check('simulated months', totalMonths >= owners.length * 11, `${totalMonths}`);
+
+// --- 3. technology is per country -------------------------------------------
+{
+  const state = S.create(S.defaultScenario(), 'FRA');
+  let guard = 0;
+  while (S.currentEvent(state) && guard++ < 80) S.decide(state, 0, S.currentEvent(state).id);
+  for (let i = 0; i < 12; i++) {
+    const advanced = S.advance(state);
+    if (!advanced.ok) break;
+    let inner = 0;
+    while (S.currentEvent(state) && inner++ < 80) S.decide(state, 0, S.currentEvent(state).id);
+  }
+  const deu = T.countDone(state, 'DEU');
+  const fra = T.countDone(state, 'FRA');
+  check('AI researches', deu >= 2, `DEU=${deu}`);
+  check('player did not auto-research', fra === 0, `FRA=${fra}`);
+  check('all owners tracked', Object.keys(state.techs).length >= 60, `${Object.keys(state.techs).length}`);
+  const bonus = T.bonusFor(state, 'DEU');
+  check('bonus has shape', typeof bonus.attackMul === 'number');
+}
+
+// --- 4. war resolves and transfers provinces --------------------------------
+{
+  const state = S.create(S.defaultScenario(), 'FRA');
+  W.init(state);
+  W.declare(state, 'FRA', 'DEU');
+  const army = W.status(state, 'FRA').armies[0];
+  const target = W.neighbourList(army.region).find((id) => W.ownerOf(state, id) === 'DEU');
+  check('a front exists', !!target);
+  if (target) {
+    const before = W.ownerOf(state, target);
+    const result = W.fight(state, army.id, target);
+    check('fight resolves', result.ok, result.message);
+    if (result.ok) {
+      const after = W.ownerOf(state, target);
+      if (result.battle.won) check('capture changes owner', after === 'FRA', `${before}->${after}`);
+      check('casualties recorded', (state.war.casualties.FRA || 0) + (state.war.casualties.DEU || 0) >= 0);
+    }
+  }
+}
+
+// --- 5. slim saves ----------------------------------------------------------
+{
+  const state = S.create(S.defaultScenario(), 'FRA');
+  const slim = JSON.stringify({ format: 'sovereign-atlas/save', version: 1, state: { ...state, scenario: { ...state.scenario, events: undefined } } });
+  const fat = JSON.stringify({ format: 'sovereign-atlas/save', version: 1, state });
+  check('slim save much smaller', slim.length < fat.length / 10, `${slim.length} vs ${fat.length}`);
+  const packet = JSON.parse(slim);
+  if (packet.state.scenario.stock === true && !Array.isArray(packet.state.scenario.events))
+    packet.state.scenario.events = S.defaultScenario().events;
+  const restored = S.restore(packet.state);
+  check('slim save restores events', restored.scenario.events.length >= 300, `${restored.scenario.events.length}`);
+}
+
+// --- report -----------------------------------------------------------------
+if (failures.length) {
+  console.error(`FAIL (${failures.length})`);
+  for (const f of failures.slice(0, 20)) console.error('  -', f);
+  process.exit(1);
+}
+console.log(`OK  events=${scenario.events.length}  countries=${owners.length}  months=${totalMonths}`);

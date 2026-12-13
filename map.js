@@ -210,18 +210,33 @@
     const shape = region.geometry;
     const rings =
       shape.type === 'MultiPolygon' ? shape.coordinates.map((p) => p[0]) : [shape.coordinates[0]];
-    const best = rings.reduce((a, b) => (a.length > b.length ? a : b));
     let minX = 180,
       minY = 90,
       maxX = -180,
       maxY = -90;
-    for (const [x, y] of best) {
-      minX = Math.min(minX, x);
-      maxX = Math.max(maxX, x);
-      minY = Math.min(minY, y);
-      maxY = Math.max(maxY, y);
+    // Bounding box across every ring, not just the biggest, so islands count too.
+    for (const ring of rings) {
+      for (const [x, y] of ring) {
+        minX = Math.min(minX, x);
+        maxX = Math.max(maxX, x);
+        minY = Math.min(minY, y);
+        maxY = Math.max(maxY, y);
+      }
     }
-    return { center: [(minX + maxX) / 2, (minY + maxY) / 2], size: (maxX - minX) * (maxY - minY) };
+    const best = rings.reduce((a, b) => (a.length > b.length ? a : b));
+    let cx = 0,
+      cy = 0;
+    for (const [x, y] of best) {
+      cx += x;
+      cy += y;
+    }
+    cx /= best.length || 1;
+    cy /= best.length || 1;
+    return {
+      center: [(minX + maxX) / 2, (minY + maxY) / 2],
+      size: (maxX - minX) * (maxY - minY),
+      bbox: [minX, minY, maxX, maxY],
+    };
   }
   function regionAnchor(region) {
     if (Array.isArray(region.label)) return region.label;
@@ -243,11 +258,16 @@
       this.grid = gridlines();
       this.items = geo.regions.map((region) => {
         const extent = regionExtent(region);
+        const [x0, y0, x1, y1] = extent.bbox;
+        const a = project(x0, y0);
+        const b = project(x1, y1);
         return {
           region,
           path: geometryPath(region.geometry),
           anchor: Array.isArray(region.label) ? region.label : extent.center,
           size: extent.size,
+          // projected bounds, used to skip provinces that are off screen
+          bounds: [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])],
         };
       });
       this.rivers = new Path2D();
@@ -529,16 +549,25 @@
       ctx.stroke(this.grid);
       ctx.setLineDash([]);
       const owners = this.readState().owners;
+      // Only provinces intersecting the viewport are filled/stroked. At world
+      // zoom this keeps almost everything; zoomed in it drops most of 238.
+      const tl = this.fromScreen(0, 0),
+        br = this.fromScreen(w, h);
+      const view = [Math.min(tl[0], br[0]), Math.min(tl[1], br[1]), Math.max(tl[0], br[0]), Math.max(tl[1], br[1])];
+      const visible = [];
       for (const item of this.items) {
-        const code = owners[item.region.id] || item.region.owner;
-        ctx.fillStyle = this.colour(code);
+        const b = item.bounds;
+        if (b[2] < view[0] || b[0] > view[2] || b[3] < view[1] || b[1] > view[3]) continue;
+        visible.push(item);
+        ctx.fillStyle = this.colour(owners[item.region.id] || item.region.owner);
         ctx.fill(item.path, 'evenodd');
       }
+      this.visibleCount = visible.length;
       if (this.relief?.complete && this.relief.naturalWidth) this.drawRelief(ctx);
       ctx.strokeStyle = '#776f59a8';
       ctx.lineWidth = (this.view.z > 4 ? 0.75 : 0.57) / s;
       ctx.lineJoin = 'round';
-      for (const item of this.items) ctx.stroke(item.path);
+      for (const item of visible) ctx.stroke(item.path);
       ctx.strokeStyle = this.mode === 'terrain' ? '#6e989b9e' : '#7e9e9a8a';
       ctx.lineWidth = (this.view.z > 2 ? 0.75 : 0.45) / s;
       ctx.stroke(this.rivers);
@@ -547,7 +576,7 @@
       ctx.strokeStyle = '#8aa69b99';
       ctx.lineWidth = 0.4 / s;
       ctx.stroke(this.lakes);
-      for (const item of this.items) {
+      for (const item of visible) {
         const code = owners[item.region.id] || item.region.owner;
         if (code === this.readState().player) {
           ctx.strokeStyle = '#304f3c';
