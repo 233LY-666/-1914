@@ -22,6 +22,7 @@ def bundle(source, target, geographic_source=None):
         path = geographic_source if filename == 'geography.js' and geographic_source else source / filename
         script = path.read_text(encoding='utf-8-sig').replace('</script', '<\\/script')
         page = page.replace(f'<script src="{filename}"></script>', '<script>\n' + script + '\n</script>')
+    target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(page, encoding='utf-8')
     return target
 
