@@ -308,9 +308,9 @@
     return round(Math.max(3, 14 * share));
   }
 
-  function techBonusOf(state) {
-    return typeof window.ATLAS_TECH?.bonus === 'function'
-      ? window.ATLAS_TECH.bonus(state)
+  function techBonusOf(state, code = state.player) {
+    return typeof window.ATLAS_TECH?.bonusFor === 'function'
+      ? window.ATLAS_TECH.bonusFor(state, code)
       : { attackMul: 0, defenceMul: 0, supplyBonus: 0, recruitDiscount: 0 };
   }
 
@@ -318,7 +318,7 @@
     const morale = clamp(army.morale / 100, 0.25, 1.2);
     const supply = clamp(army.supply / 100, 0.2, 1);
     const terrainFactor = role === 'defence' ? terrain.value : 1 + (terrain.value - 1) * 0.3;
-    const tech = techBonusOf(state);
+    const tech = techBonusOf(state, army.owner);
     const techFactor = 1 + (role === 'defence' ? tech.defenceMul : tech.attackMul);
     return committed * 11 * morale * (0.55 + 0.45 * supply) * terrainFactor * techFactor;
   }
@@ -483,11 +483,10 @@
 
   function tick(state) {
     const war = ensure(state);
-    const tech = techBonusOf(state);
     for (const army of Object.values(war.armies)) {
       const home = ownerOf(state, army.region) === army.owner;
-      // Only the player's own completed logistics projects speed up recovery.
-      const recovery = 22 + (home && army.owner === state.player ? tech.supplyBonus : 0);
+      // Logistics projects speed up recovery only for the country that built them.
+      const recovery = 22 + (home ? techBonusOf(state, army.owner).supplyBonus : 0);
       army.supply = clamp(tenth(army.supply + (home ? recovery : -12)), 0, 100);
       army.morale = clamp(tenth(army.morale + (home && army.supply > 60 ? 4 : 1)), 5, 100);
       if (army.supply <= 0 && army.divisions > 0)

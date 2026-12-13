@@ -1,4 +1,5 @@
 /* Tech tree panel inside the cabinet modal. */
+.war-tech{margin:-3px 0 8px;color:#8a7c5e;font-size:9px;line-height:1.6}
 .tech-tree{display:flex;flex-direction:column;gap:7px}
 .tech-branch{padding:8px 9px;border:1px solid #e3ded0;border-radius:3px;background:#fbfaf6}
 .tech-branch-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:6px}

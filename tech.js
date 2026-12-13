@@ -167,21 +167,6 @@
   for (const branch of BRANCHES)
     for (const node of branch.nodes) NODES.set(node.id, { ...node, branch: branch.id, branchLabel: branch.label });
 
-  function ensure(state) {
-    if (!Array.isArray(state.tech)) state.tech = [];
-    return state.tech;
-  }
-  function done(state, id) {
-    return ensure(state).includes(id);
-  }
-  function isTech(id) {
-    return NODES.has(id);
-  }
-
-  function nodeOf(id) {
-    return NODES.get(id) || null;
-  }
-
   /** Available / locked / done view for the UI. */
   function status(state) {
     ensure(state);
@@ -195,6 +180,83 @@
         const prereq = node.requires ? done(state, node.requires) : true;
         const yearOk = year >= node.year;
         const affordable = state.treasury >= node.cost;
+        const stateName = completed
+          ? 'done'
+          : !prereq || !yearOk
+            ? 'locked'
+            : affordable
+              ? 'ready'
+              : 'short';
+        const reason = completed
+          ? '已完成'
+          : !prereq
+            ? `需要先完成「${NODES.get(node.requires)?.label || node.requires}」`
+            : !yearOk
+              ? `${node.year} 年才可推进`
+              : !affordable
+                ? `需要 ${node.cost} 国库`
+                : '可以推进';
+        return { ...node, state: stateName, reason };
+      }),
+    }));
+  }
+
+  // Every country keeps its own progress. The player picks nodes by spending a
+  // monthly cabinet action; other countries advance on a pace set by industry.
+  const TIER_COST = [8, 12, 16];
+
+  function tierIndexOf(node) {
+    const branch = BRANCHES.find((b) => b.id === node.branch);
+    return branch ? branch.nodes.findIndex((n) => n.id === node.id) : 0;
+  }
+
+  function ensureTechs(state) {
+    if (!state || typeof state !== 'object') return {};
+    if (!state.techs || typeof state.techs !== 'object' || Array.isArray(state.techs)) state.techs = {};
+    // migrate the single-country array used by v0.4.0 saves
+    if (Array.isArray(state.tech) && state.tech.length) {
+      const mine = state.techs[state.player] || [];
+      state.techs[state.player] = [...new Set([...mine, ...state.tech])];
+      delete state.tech;
+    }
+    if (!Array.isArray(state.techs[state.player])) state.techs[state.player] = [];
+    return state.techs;
+  }
+
+  function listFor(state, code) {
+    const techs = ensureTechs(state);
+    if (!Array.isArray(techs[code])) techs[code] = [];
+    return techs[code];
+  }
+  function doneBy(state, code, id) {
+    return listFor(state, code).includes(id);
+  }
+  function done(state, id) {
+    return doneBy(state, state.player, id);
+  }
+  function isTech(id) {
+    return NODES.has(id);
+  }
+
+  function nodeOf(id) {
+    return NODES.get(id) || null;
+  }
+
+  /** Available / locked / done view for the UI. */
+  function status(state, code = state.player) {
+    ensureTechs(state);
+    const year = state.year;
+    const mine = listFor(state, code);
+    const playerOwned = code === state.player;
+    return BRANCHES.map((branch) => ({
+      id: branch.id,
+      label: branch.label,
+      note: branch.note,
+      nodes: branch.nodes.map((node) => {
+        const completed = mine.includes(node.id);
+        const prereq = node.requires ? mine.includes(node.requires) : true;
+        const yearOk = year >= node.year;
+        const affordable = playerOwned ? state.treasury >= node.cost : true;
         const stateName = completed
           ? 'done'
           : !prereq || !yearOk
@@ -230,11 +292,11 @@
   function complete(state, id) {
     const node = NODES.get(id);
     if (!node || done(state, id)) return;
-    ensure(state).push(id);
+    listFor(state, state.player).push(id);
   }
 
-  /** Sum of passive bonuses from completed nodes. */
-  function bonus(state) {
+  /** Sum of passive bonuses for one country. */
+  function bonusFor(state, code) {
     const total = {
       incomeMul: 0,
       attackMul: 0,
@@ -244,13 +306,68 @@
       supportDrift: 0,
       developmentDrift: 0,
     };
-    for (const id of ensure(state)) {
+    for (const id of listFor(state, code)) {
       const node = NODES.get(id);
       if (!node?.bonus) continue;
       for (const [key, value] of Object.entries(node.bonus))
         if (key in total) total[key] = round(total[key] + value);
     }
     return total;
+  }
+  function bonus(state) {
+    return bonusFor(state, state.player);
+  }
+
+  /** The next node a country could reasonably take, respecting year and heritage.
+   *  Countries pick the cheapest unlocked node, so poor powers still crawl forward
+   *  on the low tiers instead of stalling behind an expensive branch. */
+  function nextNodeFor(state, code) {
+    const mine = listFor(state, code);
+    const open = [];
+    for (const branch of BRANCHES) {
+      branch.nodes.forEach((node, index) => {
+        if (mine.includes(node.id)) return;
+        if (node.requires && !mine.includes(node.requires)) return;
+        if (state.year < node.year) return;
+        open.push({ node, tier: index });
+      });
+    }
+    if (!open.length) return null;
+    open.sort((a, b) => TIER_COST[a.tier] - TIER_COST[b.tier] || a.node.year - b.node.year);
+    return open[0];
+  }
+
+  /**
+   * Monthly research for every country except the player. Pace scales with
+   * industry, so industrial powers field new doctrine sooner; small powers
+   * crawl and never catch up to the great powers.
+   */
+  function monthly(state) {
+    const techs = ensureTechs(state);
+    if (!state.research || typeof state.research !== 'object') state.research = {};
+    const regions = window.ATLAS_GEOGRAPHY?.regions || [];
+    const owners = [...new Set(regions.map((r) => state.owners[r.id] || r.owner))];
+    for (const code of owners) {
+      if (!code || code === 'NEUTRAL' || code === state.player) continue;
+      const mine = listFor(state, code);
+      if (mine.length >= NODES.size) continue;
+      const profile = sim().getCountry(code);
+      const industry = profile?.initial?.industry ?? 30;
+      // A great power should land roughly one node per 4-5 months; a small one
+      // takes twice as long. Player still spends a cabinet action on each node.
+      const gain = 1.0 + (industry / 100) * 2.2;
+      let points = (state.research[code] || 0) + gain;
+      let guard = 0;
+      while (guard++ < 4) {
+        const next = nextNodeFor(state, code);
+        if (!next) break;
+        const need = TIER_COST[next.tier] ?? 12;
+        if (points < need) break;
+        mine.push(next.node.id);
+        points -= need;
+      }
+      state.research[code] = round(points);
+    }
   }
 
   /** Action descriptors so the cabinet can treat tech nodes like any other policy. */
@@ -268,8 +385,8 @@
     };
   }
 
-  function countDone(state) {
-    return ensure(state).filter((id) => NODES.has(id)).length;
+  function countDone(state, code = state.player) {
+    return listFor(state, code).filter((id) => NODES.has(id)).length;
   }
 
   window.ATLAS_TECH = {
@@ -281,8 +398,13 @@
     canTake,
     complete,
     bonus,
-    actionFor,
+    bonusFor,
+    listFor,
+    doneBy,
     countDone,
+    monthly,
+    ensureTechs,
+    actionFor,
     total: NODES.size,
   };
 })();

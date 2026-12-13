@@ -511,7 +511,7 @@
       ...profile.initial, treasury: settings.treasury, debt: 0,
       monthlyBaseIncome: settings.monthlyIncome ?? profile.budget.income, monthlyBaseExpense: settings.monthlyExpense ?? profile.budget.expense,
       baseOwners: baselineOwners(), owners: { ...settings.owners }, queue: [], resolved: [], actionUsed: null,
-      tech: [],
+      techs: {}, research: {},
       termYear: year, termGoals: [], termDecisions: 0, termInvestments: 0, assessments: [], terms: [], log: [] };
     state.termGoals = initialGoals(state);
     queueMonth(state);
@@ -537,6 +537,8 @@
     if (record(raw.trade)) state.trade = copy(raw.trade);
     if (record(raw.war)) state.war = copy(raw.war);
     if (Array.isArray(raw.tech)) state.tech = raw.tech.filter(id => typeof id === 'string' && safeKey(id));
+    if (record(raw.techs)) state.techs = copy(raw.techs);
+    if (record(raw.research)) state.research = copy(raw.research);
     for (const key of ['log', 'assessments', 'terms']) {
       state[key] = (Array.isArray(raw[key]) ? raw[key] : []).filter(record).map(copy);
     }
@@ -734,6 +736,8 @@
       state.termInvestments = 0;
       state.termGoals = initialGoals(state);
     } else state.month++;
+    // Other powers keep researching their own trees while the player is not looking.
+    if (typeof root.ATLAS_TECH?.monthly === 'function') root.ATLAS_TECH.monthly(state);
     queueMonth(state, state.queue);
     return { ok: true, message: `${state.year} 年 ${state.month} 月开始。`, closingDate, forecast: budget, effects, assessment, event: currentEvent(state) };
   }

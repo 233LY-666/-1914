@@ -308,7 +308,21 @@
           `<button class="war-declare" data-cmd="declare" data-id="${escape(code)}" title="向${escape(shownCountry(code).short)}宣战">${escape(shownCountry(code).short)}</button>`
       )
       .join('');
-    return `<div class="panel-section war-section"><div class="section-heading"><span>陆军</span><small>${status.divisions} 师 · ${status.provinces} 个地区</small></div><div class="war-status"><span>交战：${enemies.length ? enemies.map((code) => escape(shownCountry(code).short)).join('、') : '无'}</span><span>伤亡：${fmt(status.casualties)} 师</span><span>兵员：${fmt(status.manpower)}</span></div><div class="corps-list">${corps || '<div class="corps-hint">尚无军团。征召一支开始作战。</div>'}</div><div class="war-actions"><button class="button compact" data-cmd="recruit" ${recruit.ok ? '' : 'disabled'} title="${escape(recruit.ok ? '以 12 国库组建 6 个师' : recruit.message)}">征召军团 · 12</button><details class="war-declare-box"><summary>宣战…</summary><div class="war-declare-list">${belligerents}</div></details></div>${status.lastBattle ? `<div class="battle-card ${status.lastBattle.won ? 'won' : 'lost'}"><div class="battle-title">${escape(status.lastBattle.regionName)} · ${status.lastBattle.won ? '攻占' : '受阻'}</div><div class="battle-nums">战力 ${fmt(status.lastBattle.attackPower)} 对 ${fmt(status.lastBattle.defendPower)}　比值 ${status.lastBattle.ratio}　地形 ${escape(status.lastBattle.terrain)}</div><div class="battle-loss">损失 ${status.lastBattle.losses.attacker} 个师 · 敌方 ${status.lastBattle.losses.defender}</div></div>` : ''}</div>`;
+    const tech = window.ATLAS_TECH;
+    const enemyTech = tech
+      ? enemies
+          .map((code) => {
+            const b = tech.bonusFor(state, code);
+            const n = tech.countDone(state, code);
+            const bits = [
+              b.attackMul ? `进攻+${Math.round(b.attackMul * 100)}%` : '',
+              b.defenceMul ? `防守+${Math.round(b.defenceMul * 100)}%` : '',
+            ].filter(Boolean);
+            return `${escape(shownCountry(code).short)} ${n}/12${bits.length ? `（${bits.join('、')}）` : ''}`;
+          })
+          .join('　')
+      : '';
+    return `<div class="panel-section war-section"><div class="section-heading"><span>陆军</span><small>${status.divisions} 师 · ${status.provinces} 个地区</small></div><div class="war-status"><span>交战：${enemies.length ? enemies.map((code) => escape(shownCountry(code).short)).join('、') : '无'}</span><span>伤亡：${fmt(status.casualties)} 师</span><span>兵员：${fmt(status.manpower)}</span></div>${enemyTech ? `<div class="war-tech">对手技术：${enemyTech}</div>` : ''}<div class="corps-list">${corps || '<div class="corps-hint">尚无军团。征召一支开始作战。</div>'}</div><div class="war-actions"><button class="button compact" data-cmd="recruit" ${recruit.ok ? '' : 'disabled'} title="${escape(recruit.ok ? '组建一支新军团' : recruit.message)}">征召军团 · ${war.recruitCost(state)}</button><details class="war-declare-box"><summary>宣战…</summary><div class="war-declare-list">${belligerents}</div></details></div>${status.lastBattle ? `<div class="battle-card ${status.lastBattle.won ? 'won' : 'lost'}"><div class="battle-title">${escape(status.lastBattle.regionName)} · ${status.lastBattle.won ? '攻占' : '受阻'}</div><div class="battle-nums">战力 ${fmt(status.lastBattle.attackPower)} 对 ${fmt(status.lastBattle.defendPower)}　比值 ${status.lastBattle.ratio}　地形 ${escape(status.lastBattle.terrain)}</div><div class="battle-loss">损失 ${status.lastBattle.losses.attacker} 个师 · 敌方 ${status.lastBattle.losses.defender}</div></div>` : ''}</div>`;
   }
   function renderPanel() {
     const host = $('country-panel'),
