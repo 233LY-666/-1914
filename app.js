@@ -219,7 +219,9 @@
     const country = shownCountry(state.player);
     const event = S.currentEvent(state);
     const policy = S.actions.find((action) => action.id === state.actionUsed);
-    const policyName = policy?.label || (state.actionUsed?.startsWith('trade-') ? '对外商约' : '本月国策');
+    const techNode = window.ATLAS_TECH?.nodeOf(state.actionUsed);
+    const policyName =
+      policy?.label || techNode?.label || (state.actionUsed?.startsWith('trade-') ? '对外商约' : '本月国策');
     const summary = state.actionUsed
       ? `本月已执行${policyName}`
       : '可选一项国策，也可保留本月预算';
@@ -423,14 +425,44 @@
       'other'
     );
   }
+  function techTreeHtml() {
+    const tech = window.ATLAS_TECH;
+    if (!tech) return '';
+    const bonus = tech.bonus(state);
+    const done = tech.countDone(state);
+    const branches = tech
+      .status(state)
+      .map(
+        (branch) => `<div class="tech-branch"><div class="tech-branch-head"><b>${escape(branch.label)}</b><small>${escape(branch.note)}</small></div><div class="tech-nodes">${branch.nodes
+          .map((node, index) => {
+            const can = S.canAct(state, node.id);
+            const usable = can.ok;
+            const label = node.state === 'done' ? '已完成' : usable ? '推进 →' : node.reason;
+            return `<button class="tech-node tech-${node.state}" data-cmd="act" data-id="${escape(node.id)}" ${usable ? '' : 'disabled'} title="${escape(node.reason)}"><span class="tech-tier">${index + 1}</span><strong>${escape(node.label)}</strong><small>${node.year} · ${node.cost} 国库</small><em>${escape(hintEffects(node.effects))}</em><span class="tech-go">${escape(label)}</span></button>`;
+          })
+          .join('')}</div></div>`
+      )
+      .join('');
+    const parts = [
+      bonus.incomeMul ? `收入 +${Math.round(bonus.incomeMul * 100)}%` : '',
+      bonus.attackMul ? `进攻 +${Math.round(bonus.attackMul * 100)}%` : '',
+      bonus.defenceMul ? `防守 +${Math.round(bonus.defenceMul * 100)}%` : '',
+      bonus.supplyBonus ? `补给恢复 +${bonus.supplyBonus}` : '',
+      bonus.recruitDiscount ? `征召 −${Math.round(bonus.recruitDiscount * 100)}%` : '',
+      bonus.supportDrift ? `民心 +${bonus.supportDrift}/月` : '',
+      bonus.developmentDrift ? `发展 +${bonus.developmentDrift}/月` : '',
+    ].filter(Boolean);
+    return `<div class="dialog-heading"><h3>技术与国策</h3><span>${done} / ${tech.total} 已推进</span></div><div class="tech-tree">${branches}</div>${parts.length ? `<div class="tech-bonus">已生效：${parts.map((p) => escape(p)).join('　')}</div>` : ''}`;
+  }
   function showGovernment() {
     const f = S.forecast(state),
       goals = S.goals(state),
       country = shownCountry(state.player);
-    const projectRows = S.actions
+    const extras = S.actions
+      .filter((act) => !window.ATLAS_TECH?.isTech(act.id))
       .map((act, i) => {
         const can = S.canAct(state, act.id);
-        return `<button class="project-row" data-cmd="act" data-id="${escape(act.id)}" ${can.ok ? '' : 'disabled'} title="${escape(can.ok ? act.description : can.message)}"><span class="project-icon">${['▥', '⌂', '✣', '≋', '▦', '◇'][i % 6]}</span><span><strong>${escape(act.label)}</strong><small>${escape(act.description)}</small><em>${escape(hintEffects(act.effects))}</em></span><span class="project-choose">${state.actionUsed === act.id ? '已执行' : can.ok ? '施行 →' : '—'}</span></button>`;
+        return `<button class="project-row" data-cmd="act" data-id="${escape(act.id)}" ${can.ok ? '' : 'disabled'} title="${escape(can.ok ? act.description : can.message)}"><span class="project-icon">${['▦', '◇'][i % 2]}</span><span><strong>${escape(act.label)}</strong><small>${escape(act.description)}</small><em>${escape(hintEffects(act.effects))}</em></span><span class="project-choose">${state.actionUsed === act.id ? '已执行' : can.ok ? '施行 →' : '—'}</span></button>`;
       })
       .join('');
     const nextStep = S.currentEvent(state)
@@ -439,7 +471,7 @@
     modal(
       '内阁与国策',
       `${country.short} · ${plainDate(monthOf(state))}`,
-      `<div class="government-ledger"><div><small>国库</small><b>${fmt(state.treasury)}</b></div><div><small>本月收入</small><b>+${fmt(f.income)}</b></div><div><small>本月支出</small><b>−${fmt(f.expense)}</b></div><div><small>发展</small><b>${fmt(state.development)}</b></div></div><div class="dialog-heading"><h3>本月国策</h3><span>${state.actionUsed ? '本月已施行一项' : '可施行一项'}</span></div><div class="project-list">${projectRows}</div>${
+      `<div class="government-ledger"><div><small>国库</small><b>${fmt(state.treasury)}</b></div><div><small>本月收入</small><b>+${fmt(f.income)}</b></div><div><small>本月支出</small><b>−${fmt(f.expense)}</b></div><div><small>发展</small><b>${fmt(state.development)}</b></div></div>${techTreeHtml()}<div class="dialog-heading"><h3>临时措施</h3><span>${state.actionUsed ? '本月已施行一项' : '不占科技树，同占本月名额'}</span></div><div class="project-list">${extras}</div>${
         window.ATLAS_TRADE.active(state).length
           ? `<div class="dialog-heading"><h3>生效商约</h3><span>每月 +${fmt(window.ATLAS_TRADE.income(state))}</span></div><div class="treaty-summary">${window.ATLAS_TRADE.active(
               state
@@ -556,7 +588,7 @@
     modal(
       '在世界地图上执政',
       '玩法手册  /  FIELD GUIDE',
-      `<div class="help-list"><div><b>选择国家</b><p>点击地图或搜索国名。初始执政法国，其他国家档案中有「以该国开局」按钮。</p></div><div><b>指挥陆军</b><p>右侧「陆军」列出你的军团。先向邻国宣战，军团所在省旁边出现可进攻的目标，点一下就打。打赢占领该地区，地图颜色随之改变；打输要付出血的代价。</p></div><div><b>兵棋规则</b><p>每个军团每月只能行动一次。一次进攻最多投入 15 个师，防守方阵线只能容纳 10 个师，所以集中兵力才能突破。山地、丘陵会削弱进攻方。补给耗尽会掉兵，士气低下的部队会崩。</p></div><div><b>征召与补充</b><p>「征召军团」花 12 国库换 6 个师，落在首都所在省。打光的部队会从兵员池自动补充，兵员耗尽就只能停战。</p></div><div><b>度过一个月</b><p>在「国政」中选一项国策，处理内阁公文，然后点「结束本月」。敌方会在月末反攻。</p></div><div><b>编写剧本</b><p>「编辑」可以改起始年月、资金、地区归属与事件。保存后「以此开局」。</p></div></div><div class="shortcut-list"><span><kbd>/</kbd>查找国家</span><span><kbd>F</kbd>重置地图</span><span><kbd>＋ / −</kbd>缩放</span><span><kbd>Esc</kbd>关闭面板</span></div>`
+      `<div class="help-list"><div><b>选择国家</b><p>点击地图或搜索国名。初始执政法国，其他国家档案中有「以该国开局」按钮。</p></div><div><b>指挥陆军</b><p>右侧「陆军」列出你的军团。先向邻国宣战，军团所在省旁边出现可进攻的目标，点一下就打。打赢占领该地区，地图颜色随之改变；打输要付出血的代价。</p></div><div><b>兵棋规则</b><p>每个军团每月只能行动一次。一次进攻最多投入 15 个师，防守方阵线只能容纳 10 个师，所以集中兵力才能突破。山地、丘陵会削弱进攻方。补给耗尽会掉兵，士气低下的部队会崩。</p></div><div><b>征召与补充</b><p>「征召军团」花 12 国库换 6 个师，落在首都所在省。打光的部队会从兵员池自动补充，兵员耗尽就只能停战。</p></div><div><b>技术与国策</b><p>「国政」里是一棵 4 条分支、12 个节点的科技树：铁路运输、工业产能、教育与技术、民生动员。每月只能推进一项，后面的节点要先完成前面的，并到指定年份才解锁。完成后永久生效，比如铁路线提高补给恢复、工业线提高收入和降低征召成本。</p></div><div><b>度过一个月</b><p>在「国政」中推进一项技术或临时措施，处理内阁公文，然后点「结束本月」。敌方会在月末反攻。</p></div><div><b>编写剧本</b><p>「编辑」可以改起始年月、资金、地区归属与事件。保存后「以此开局」。</p></div></div><div class="shortcut-list"><span><kbd>/</kbd>查找国家</span><span><kbd>F</kbd>重置地图</span><span><kbd>＋ / −</kbd>缩放</span><span><kbd>Esc</kbd>关闭面板</span></div>`
     );
   }
   function showSources() {

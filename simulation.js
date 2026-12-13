@@ -511,6 +511,7 @@
       ...profile.initial, treasury: settings.treasury, debt: 0,
       monthlyBaseIncome: settings.monthlyIncome ?? profile.budget.income, monthlyBaseExpense: settings.monthlyExpense ?? profile.budget.expense,
       baseOwners: baselineOwners(), owners: { ...settings.owners }, queue: [], resolved: [], actionUsed: null,
+      tech: [],
       termYear: year, termGoals: [], termDecisions: 0, termInvestments: 0, assessments: [], terms: [], log: [] };
     state.termGoals = initialGoals(state);
     queueMonth(state);
@@ -535,6 +536,7 @@
     state.owners = { ...state.scenario.owners, ...ownerMap(raw.owners) };
     if (record(raw.trade)) state.trade = copy(raw.trade);
     if (record(raw.war)) state.war = copy(raw.war);
+    if (Array.isArray(raw.tech)) state.tech = raw.tech.filter(id => typeof id === 'string' && safeKey(id));
     for (const key of ['log', 'assessments', 'terms']) {
       state[key] = (Array.isArray(raw[key]) ? raw[key] : []).filter(record).map(copy);
     }
@@ -574,16 +576,29 @@
     THA: '1917-07', CHN: '1917-08', BRA: '1917-10' };
   const warEnds = { RUS: '1918-03', BGR: '1918-10', OTT: '1918-11', ROU: '1918-05' };
 
+  function techBonus(state) {
+    return typeof root.ATLAS_TECH?.bonus === 'function'
+      ? root.ATLAS_TECH.bonus(state)
+      : { incomeMul: 0, attackMul: 0, defenceMul: 0, recruitDiscount: 0, supplyBonus: 0, supportDrift: 0, developmentDrift: 0 };
+  }
+
+  function actionFor(id) {
+    if (actionsById.has(id)) return actionsById.get(id);
+    return typeof root.ATLAS_TECH?.actionFor === 'function' ? root.ATLAS_TECH.actionFor(id) : null;
+  }
+
   function forecast(state) {
     const now = state.year * 12 + state.month, start = warStarts[state.player];
     const wartime = !!start && now >= serial(start) && now < serial(warEnds[state.player] || '1918-11');
     const territorial = territoryRevenue(state);
     const trade = typeof root.ATLAS_TRADE?.income === 'function' ? number(root.ATLAS_TRADE.income(state)) : 0;
-    const income = Math.max(0, money(state.monthlyBaseIncome + state.industry * 0.13 + state.development * 0.08 + territorial + trade));
+    const base = state.monthlyBaseIncome + state.industry * 0.13 + state.development * 0.08 + territorial + trade;
+    const tech = techBonus(state);
+    const income = Math.max(0, money(base * (1 + tech.incomeMul)));
     const operating = money(state.monthlyBaseExpense + (wartime ? 6.5 : 0));
     const repayment = money(Math.min(state.debt, Math.max(0, income - operating)));
     const expense = money(operating + repayment);
-    return { income, expense, net: money(income - expense), operating, repayment, territorial, trade, wartime };
+    return { income, expense, net: money(income - expense), operating, repayment, territorial, trade, wartime, techIncome: money(base * tech.incomeMul) };
   }
 
   function applyEffects(state, effects) {
@@ -639,22 +654,33 @@
   }
 
   function canAct(state, id) {
-    const action = actionsById.get(id);
+    const action = actionFor(id);
     if (!action) return { ok: false, message: '没有这项国策。' };
     if (state?.actionUsed) return { ok: false, message: '本月的国策已经执行。' };
-    const cost = Math.max(0, -action.effects.treasury);
+    if (typeof root.ATLAS_TECH?.isTech === 'function' && root.ATLAS_TECH.isTech(id)) {
+      const check = root.ATLAS_TECH.canTake(state, id);
+      if (!check.ok) return check;
+    }
+    const cost = Math.max(0, number(action.cost, Math.max(0, -number(action.effects?.treasury, 0))));
     if (!state || state.treasury < cost) return { ok: false, message: `这项国策需要 ${cost} 国库。` };
-    return { ok: true, message: '可以执行。', action };
+    return { ok: true, message: '可以执行。', action, cost };
   }
 
   function act(state, id) {
     const check = canAct(state, id);
     if (!check.ok) return check;
-    const action = check.action, effects = applyEffects(state, action.effects);
+    const action = check.action;
+    const isTech = typeof root.ATLAS_TECH?.isTech === 'function' && root.ATLAS_TECH.isTech(id);
+    const paid = { ...action.effects };
+    // Only tech nodes carry an explicit `cost`; base actions price themselves in effects.
+    const price = number(action.cost, 0);
+    if (price) paid.treasury = number(paid.treasury, 0) - price;
+    const effects = applyEffects(state, paid);
     state.actionUsed = id;
-    if (action.effects.treasury < 0) state.termInvestments++;
+    if (isTech) root.ATLAS_TECH.complete(state, id);
+    if (action.effects.treasury < 0 || isTech) state.termInvestments++;
     const text = `${action.description} ${describe(effects)}。`;
-    logEntry(state, 'policy', action.label, text, effects, { actionId: id });
+    logEntry(state, 'policy', action.label, text, effects, { actionId: id, tech: isTech });
     return { ok: true, message: `${action.label}已执行。${describe(effects)}。`, effects, action };
   }
 
@@ -690,6 +716,13 @@
     if (state.debt) text += `未偿欠款 ${state.debt}。`;
     if (effects.support) text += `欠款压力使民心 ${signed(effects.support)}。`;
     logEntry(state, 'economy', '月度收支', text, effects);
+    // Completed technology keeps working every month as a slow drift.
+    const tech = techBonus(state);
+    if (tech.supportDrift || tech.developmentDrift) {
+      const drift = applyEffects(state, { support: tech.supportDrift, development: tech.developmentDrift });
+      if (Object.keys(drift).length)
+        logEntry(state, 'tech', '技术红利', `已完成项目带来的长期变化：${describe(drift)}。`, drift);
+    }
     const assessment = state.month % 3 === 0 ? assess(state) : null;
     state.turn++;
     state.actionUsed = null;

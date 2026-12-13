@@ -308,13 +308,19 @@
     return round(Math.max(3, 14 * share));
   }
 
-  function power(army, terrain, role, committed = army.divisions) {
+  function techBonusOf(state) {
+    return typeof window.ATLAS_TECH?.bonus === 'function'
+      ? window.ATLAS_TECH.bonus(state)
+      : { attackMul: 0, defenceMul: 0, supplyBonus: 0, recruitDiscount: 0 };
+  }
+
+  function power(state, army, terrain, role, committed = army.divisions) {
     const morale = clamp(army.morale / 100, 0.25, 1.2);
     const supply = clamp(army.supply / 100, 0.2, 1);
     const terrainFactor = role === 'defence' ? terrain.value : 1 + (terrain.value - 1) * 0.3;
-    // A lone attacking corps should not be wiped by an equal defending stack,
-    // so attackers get a modest bonus when they outnumber the defence.
-    return committed * 11 * morale * (0.55 + 0.45 * supply) * terrainFactor;
+    const tech = techBonusOf(state);
+    const techFactor = 1 + (role === 'defence' ? tech.defenceMul : tech.attackMul);
+    return committed * 11 * morale * (0.55 + 0.45 * supply) * terrainFactor * techFactor;
   }
 
   function fight(state, armyId, regionId) {
@@ -343,9 +349,9 @@
     );
     const terrain = terrainOf(regionId);
     let attackPower = 0;
-    for (const { unit, committed } of column) attackPower += power(unit, terrain, 'attack', committed);
+    for (const { unit, committed } of column) attackPower += power(state, unit, terrain, 'attack', committed);
     let defendPower = 0;
-    for (const { unit, committed } of defenders) defendPower += power(unit, terrain, 'defence', committed);
+    for (const { unit, committed } of defenders) defendPower += power(state, unit, terrain, 'defence', committed);
     if (!defenders.length) defendPower = garrisonOf(state, regionId) * 11 * (0.55 + 0.45) * terrain.value;
 
     const ratio = attackPower / Math.max(1, defendPower);
@@ -440,9 +446,9 @@
         const target = candidates[Math.floor(Math.random() * candidates.length)];
         const defenders = at(state, target);
         const terrain = terrainOf(target);
-        const attackPower = power(army, terrain, 'attack');
+        const attackPower = power(state, army, terrain, 'attack');
         let defendPower = 0;
-        for (const defender of defenders) defendPower += power(defender, terrain, 'defence');
+        for (const defender of defenders) defendPower += power(state, defender, terrain, 'defence');
         if (!defenders.length)
           defendPower = garrisonOf(state, target) * 11 * (0.55 + 0.45) * terrain.value;
         const ratio = attackPower / Math.max(1, defendPower);
@@ -477,9 +483,12 @@
 
   function tick(state) {
     const war = ensure(state);
+    const tech = techBonusOf(state);
     for (const army of Object.values(war.armies)) {
       const home = ownerOf(state, army.region) === army.owner;
-      army.supply = clamp(tenth(army.supply + (home ? 22 : -12)), 0, 100);
+      // Only the player's own completed logistics projects speed up recovery.
+      const recovery = 22 + (home && army.owner === state.player ? tech.supplyBonus : 0);
+      army.supply = clamp(tenth(army.supply + (home ? recovery : -12)), 0, 100);
       army.morale = clamp(tenth(army.morale + (home && army.supply > 60 ? 4 : 1)), 5, 100);
       if (army.supply <= 0 && army.divisions > 0)
         army.divisions = Math.max(0, army.divisions - 1);
@@ -549,17 +558,23 @@
   const RECRUIT_COST = 12; // treasury per new corps
   const RECRUIT_DIVISIONS = 6;
 
+  function recruitCost(state) {
+    const discount = Math.min(0.5, Math.max(0, techBonusOf(state).recruitDiscount || 0));
+    return Math.max(4, Math.round(RECRUIT_COST * (1 - discount)));
+  }
+
   function canRecruit(state, code = state.player) {
     const war = ensure(state);
     if (!armiesOf(state, code).length && war.manpower?.[code] <= 0)
       return { ok: false, message: '已经没有可征召的兵员。' };
     const count = armiesOf(state, code).length;
     if (count >= MAX_ARMIES + 2) return { ok: false, message: '军团数量已达上限。' };
-    if (state.treasury < RECRUIT_COST)
-      return { ok: false, message: `组建军团需要 ${RECRUIT_COST} 国库。` };
+    const cost = recruitCost(state);
+    if (state.treasury < cost)
+      return { ok: false, message: `组建军团需要 ${cost} 国库。` };
     const pool = war.manpower?.[code] ?? 0;
     if (pool < RECRUIT_DIVISIONS) return { ok: false, message: '预备兵员不足。' };
-    return { ok: true, message: '可以征召。', cost: RECRUIT_COST, divisions: RECRUIT_DIVISIONS };
+    return { ok: true, message: '可以征召。', cost, divisions: RECRUIT_DIVISIONS };
   }
 
   function recruit(state, regionId) {
@@ -623,6 +638,7 @@
     upkeep,
     recruit,
     canRecruit,
+    recruitCost,
     RECRUIT_COST,
     MAX_ARMIES,
   };
