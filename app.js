@@ -131,6 +131,7 @@
     pickForEditor = false,
     returnFocus = null,
     lastQuarter = null,
+    civicsSlot = null,
     importType = null;
   const map = new window.ATLAS_MAP.WorldMap(
     $('world-map'),
@@ -448,6 +449,31 @@
       'other'
     );
   }
+  function civicsHtml() {
+    const civ = window.ATLAS_CIVICS;
+    if (!civ) return '';
+    const status = civ.status(state);
+    const eraText = { golden: '黄金时代', unrest: '社会动荡', normal: '常态' }[status.era];
+    const slots = status.slots
+      .map((slot) => {
+        const name = slot.card ? slot.card.label : '空位';
+        return `<div class="civic-slot${slot.card ? '' : ' empty'}"><span class="civic-index">${slot.index + 1}</span><span class="civic-name">${escape(name)}${slot.card ? `<small>${escape(slot.card.note)}</small>` : ''}</span><button class="civic-change" data-cmd="slot" data-index="${slot.index}">${slot.card ? '更换' : '指派'}</button></div>`;
+      })
+      .join('');
+    const picker =
+      civicsSlot === null
+        ? ''
+        : `<div class="civic-catalogue"><div class="catalogue-head">为第 ${civicsSlot + 1} 位指派政令<button class="civic-close" data-cmd="slot-close">收起</button></div>${status.catalogue
+            .map((card) => {
+              const used = status.slots.some((s) => s.card && s.card.id === card.id && s.index !== civicsSlot);
+              const bits = Object.entries(card.effects || {})
+                .map(([k, v]) => `${names[k] || k} ${v > 0 ? '+' : '−'}${Math.abs(v)}`)
+                .join('　');
+              return `<button class="civic-card${used ? ' used' : ''}" data-cmd="pick-card" data-index="${civicsSlot}" data-card="${escape(card.id)}" ${used ? 'disabled' : ''}><strong>${escape(card.label)}</strong><small>${escape(card.note)}</small><em>${escape(bits)}　民生 ${card.wellbeing > 0 ? '+' : ''}${card.wellbeing}</em></button>`;
+            })
+            .join('')}<button class="civic-card clear" data-cmd="pick-card" data-index="${civicsSlot}" data-card="">撤下此位</button></div>`;
+    return `<div class="dialog-heading"><h3>民生与施政</h3><span>${escape(status.tier)} · ${escape(eraText)}</span></div><div class="civics-box"><div class="wellbeing-row"><span>民生指数</span><b>${Math.round(status.wellbeing)}</b><div class="wellbeing-bar"><i style="width:${Math.round(status.wellbeing)}%"></i></div></div><div class="civic-slots">${slots}</div>${picker}<div class="econ-note">民生 ≥72 持续半年进入黄金时代（收入 +8%）；≤32 持续半年陷入社会动荡（收入 −8%）。政令每月结算一次，可随时更换。</div></div>`;
+  }
   function economyHtml() {
     const eco = window.ATLAS_ECONOMY;
     if (!eco) return '';
@@ -516,7 +542,7 @@
     modal(
       '内阁与国策',
       `${country.short} · ${plainDate(monthOf(state))}`,
-      `<div class="government-ledger"><div><small>国库</small><b>${fmt(state.treasury)}</b></div><div><small>本月收入</small><b>+${fmt(f.income)}</b></div><div><small>本月支出</small><b>−${fmt(f.expense)}</b></div><div><small>发展</small><b>${fmt(state.development)}</b></div></div>${economyHtml()}${techTreeHtml()}<div class="dialog-heading"><h3>临时措施</h3><span>${state.actionUsed ? '本月已施行一项' : '不占科技树，同占本月名额'}</span></div><div class="project-list">${extras}</div>${
+      `<div class="government-ledger"><div><small>国库</small><b>${fmt(state.treasury)}</b></div><div><small>本月收入</small><b>+${fmt(f.income)}</b></div><div><small>本月支出</small><b>−${fmt(f.expense)}</b></div><div><small>发展</small><b>${fmt(state.development)}</b></div></div>${civicsHtml()}${economyHtml()}${techTreeHtml()}<div class="dialog-heading"><h3>临时措施</h3><span>${state.actionUsed ? '本月已施行一项' : '不占科技树，同占本月名额'}</span></div><div class="project-list">${extras}</div>${
         window.ATLAS_TRADE.active(state).length
           ? `<div class="dialog-heading"><h3>生效商约</h3><span>每月 +${fmt(window.ATLAS_TRADE.income(state))}</span></div><div class="treaty-summary">${window.ATLAS_TRADE.active(
               state
@@ -1196,6 +1222,29 @@
         if (out.ok) {
           autoSave();
           render();
+        }
+        break;
+      }
+      case 'slot': {
+        civicsSlot = Number(btn.dataset.index);
+        showGovernment();
+        break;
+      }
+      case 'slot-close': {
+        civicsSlot = null;
+        showGovernment();
+        break;
+      }
+      case 'pick-card': {
+        const index = Number(btn.dataset.index);
+        const cardId = btn.dataset.card || null;
+        const out = window.ATLAS_CIVICS.setSlot(state, index, cardId);
+        toast(out.message, out.ok ? 'success' : 'error');
+        if (out.ok) {
+          civicsSlot = null;
+          autoSave();
+          render();
+          showGovernment();
         }
         break;
       }

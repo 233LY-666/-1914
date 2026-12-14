@@ -513,6 +513,7 @@
       monthlyBaseIncome: settings.monthlyIncome ?? profile.budget.income, monthlyBaseExpense: settings.monthlyExpense ?? profile.budget.expense,
       baseOwners: baselineOwners(), owners: { ...settings.owners }, queue: [], resolved: [], actionUsed: null,
       techs: {}, research: {}, economy: { stock: { grain: 40, steel: 30, supplies: 30 }, stance: 'balanced', last: null, shortages: [] },
+      civics: { slots: [null, null, null], wellbeing: 50, era: 'normal', streak: 0, history: [] },
       termYear: year, termGoals: [], termDecisions: 0, termInvestments: 0, assessments: [], terms: [], log: [] };
     state.termGoals = initialGoals(state);
     queueMonth(state);
@@ -541,6 +542,7 @@
     if (record(raw.techs)) state.techs = copy(raw.techs);
     if (record(raw.research)) state.research = copy(raw.research);
     if (record(raw.economy)) state.economy = copy(raw.economy);
+    if (record(raw.civics)) state.civics = copy(raw.civics);
     for (const key of ['log', 'assessments', 'terms']) {
       state[key] = (Array.isArray(raw[key]) ? raw[key] : []).filter(record).map(copy);
     }
@@ -598,7 +600,8 @@
     const trade = typeof root.ATLAS_TRADE?.income === 'function' ? number(root.ATLAS_TRADE.income(state)) : 0;
     const base = state.monthlyBaseIncome + state.industry * 0.13 + state.development * 0.08 + territorial + trade;
     const tech = techBonus(state);
-    const income = Math.max(0, money(base * (1 + tech.incomeMul)));
+    const civMul = typeof root.ATLAS_CIVICS?.incomeMul === 'function' ? root.ATLAS_CIVICS.incomeMul(state) : 0;
+    const income = Math.max(0, money(base * (1 + tech.incomeMul + civMul)));
     const operating = money(state.monthlyBaseExpense + (wartime ? 6.5 : 0));
     const repayment = money(Math.min(state.debt, Math.max(0, income - operating)));
     const expense = money(operating + repayment);
@@ -747,6 +750,14 @@
         if (Object.keys(applied).length)
           logEntry(state, 'economy', '物资短缺', `库存见底（${econ.shortages.join('、')}），${describe(applied)}。`, applied);
       }
+    }
+    // Standing policy cards and the public mood move once a month.
+    if (typeof root.ATLAS_CIVICS?.monthly === 'function') {
+      const civ = root.ATLAS_CIVICS.monthly(state);
+      const applied = applyEffects(state, civ.effects || {});
+      if (Object.keys(applied).length)
+        logEntry(state, 'civics', '政令执行', `现行政令的月度影响：${describe(applied)}。`, applied);
+      if (civ.event) logEntry(state, 'civics', civ.event.title, civ.event.text, {});
     }
     state.turn++;
     state.actionUsed = null;

@@ -564,7 +564,9 @@
   const RECRUIT_DIVISIONS = 6;
 
   function recruitCost(state) {
-    const discount = Math.min(0.5, Math.max(0, techBonusOf(state).recruitDiscount || 0));
+    const tech = techBonusOf(state).recruitDiscount || 0;
+    const civics = typeof window.ATLAS_CIVICS?.recruitDiscount === 'function' ? window.ATLAS_CIVICS.recruitDiscount(state) : 0;
+    const discount = Math.min(0.5, Math.max(0, tech + civics));
     return Math.max(4, Math.round(RECRUIT_COST * (1 - discount)));
   }
 

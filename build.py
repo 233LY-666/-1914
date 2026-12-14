@@ -33,7 +33,7 @@ def bundle(source, target, geographic_source=None):
     page = page.replace('<!-- ATLAS_RELIEF -->', relief_block)
     for filename in ['geography.js', 'borders.js', 'events/events-1914.js', 'events/events-1915.js',
                      'events/events-1916.js', 'events/events-1917.js', 'events/events-1918.js',
-                     'simulation.js', 'economy.js', 'tech.js', 'trade.js', 'war.js', 'map.js', 'app.js']:
+                     'simulation.js', 'economy.js', 'civics.js', 'tech.js', 'trade.js', 'war.js', 'map.js', 'app.js']:
         path = geographic_source if filename == 'geography.js' and geographic_source else source / filename
         script = path.read_text(encoding='utf-8-sig').replace('</script', '<\\/script')
         page = page.replace(f'<script src="{filename}"></script>', '<script>\n' + script + '\n</script>')

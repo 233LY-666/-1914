@@ -19,6 +19,7 @@ global.ATLAS_BORDERS = JSON.parse(fs.readFileSync(path.join(root, 'borders.js'),
 for (const year of [1914, 1915, 1916, 1917, 1918]) require(path.join(root, 'events', `events-${year}.js`));
 require(path.join(root, 'simulation.js'));
 require(path.join(root, 'economy.js'));
+require(path.join(root, 'civics.js'));
 require(path.join(root, 'tech.js'));
 require(path.join(root, 'trade.js'));
 require(path.join(root, 'war.js'));
@@ -177,6 +178,50 @@ check('simulated months', totalMonths >= owners.length * 11, `${totalMonths}`);
 }
 
 // --- report -----------------------------------------------------------------
+// --- 7. civics: wellbeing, policy cards, eras -------------------------------
+{
+  const C = global.ATLAS_CIVICS;
+  check('civics module loaded', !!C);
+  if (C) {
+    const state = S.create(S.defaultScenario(), 'FRA');
+    check('three policy slots', C.status(state).slots.length === 3);
+    check('assign a card', C.setSlot(state, 0, 'public-health').ok);
+    check('reject duplicate card', !C.setSlot(state, 1, 'public-health').ok);
+    check('clear a slot', C.setSlot(state, 1, null).ok);
+
+    let guard = 0;
+    while (S.currentEvent(state) && guard++ < 80) S.decide(state, 0, S.currentEvent(state).id);
+    const startWellbeing = C.status(state).wellbeing;
+    for (let i = 0; i < 6; i++) {
+      const advanced = S.advance(state);
+      if (!advanced.ok) break;
+      let inner = 0;
+      while (S.currentEvent(state) && inner++ < 80) S.decide(state, 0, S.currentEvent(state).id);
+    }
+    const moved = C.status(state).wellbeing;
+    check('wellbeing moves month to month', moved !== startWellbeing, `${startWellbeing} -> ${moved}`);
+
+    const restored = S.restore(JSON.stringify(state));
+    check('civics survive save/load', Array.isArray(restored.civics.slots) && restored.civics.slots[0] === 'public-health');
+
+    // Strong welfare cards should be able to reach a golden age within 3 years.
+    const golden = S.create(S.defaultScenario(), 'FRA');
+    ['public-health', 'land-reform', 'union-talks'].forEach((id, i) => C.setSlot(golden, i, id));
+    let g = 0;
+    while (S.currentEvent(golden) && g++ < 80) S.decide(golden, 0, S.currentEvent(golden).id);
+    let era = 'normal';
+    for (let i = 0; i < 36; i++) {
+      const advanced = S.advance(golden);
+      if (!advanced.ok) break;
+      let inner = 0;
+      while (S.currentEvent(golden) && inner++ < 80) S.decide(golden, 0, S.currentEvent(golden).id);
+      era = C.status(golden).era;
+      if (era === 'golden') break;
+    }
+    check('welfare cards can reach a golden age', era === 'golden', era);
+  }
+}
+
 if (failures.length) {
   console.error(`FAIL (${failures.length})`);
   for (const f of failures.slice(0, 20)) console.error('  -', f);

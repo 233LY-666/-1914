@@ -14,8 +14,35 @@
 .stance-chip.active{border-color:#8fa083;background:#eef1e6;color:#41523e;font-weight:600}
 .econ-warn{margin-top:7px;padding:5px 8px;border:1px solid #e8d0c2;border-radius:2px;background:#f9eee7;color:#9a5740;font-size:9px;line-height:1.5}
 .econ-note{margin-top:6px;color:#9a9684;font-size:9px;line-height:1.5}
+
+/* Civics: wellbeing index and policy cards. */
+.civics-box{padding:9px 10px;border:1px solid #e3ded0;border-radius:3px;background:#fbfaf6}
+.wellbeing-row{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:11px;color:#4f574a}
+.wellbeing-row b{font:15px var(--mono);color:#3f4a3d}
+.wellbeing-bar{flex:1;height:6px;border-radius:3px;background:#e9e6da;overflow:hidden}
+.wellbeing-bar i{display:block;height:100%;background:linear-gradient(90deg,#c9a86a,#8fa083);transition:width .3s}
+.civic-slots{display:flex;flex-direction:column;gap:4px}
+.civic-slot{display:grid;grid-template-columns:18px 1fr auto;align-items:center;gap:7px;padding:5px 7px;border:1px solid #e6e2d5;border-radius:2px;background:#fdfcf8}
+.civic-slot.empty{background:#f7f5ee;border-style:dashed}
+.civic-index{display:grid;place-items:center;width:16px;height:16px;border-radius:50%;background:#eee9da;color:#8b8570;font:9px var(--mono)}
+.civic-name{color:#4d574a;font-size:11px}
+.civic-name small{display:block;margin-top:2px;color:#98927f;font-size:9px}
+.civic-change{padding:3px 8px;border:1px solid #dedacb;border-radius:2px;background:#fbfaf6;color:#6f715f;font-size:9px}
+.civic-change:hover{border-color:#bdb190;background:#f8f3e6}
+.civic-catalogue{margin-top:7px;padding:7px;border:1px solid #e4dcc8;border-radius:3px;background:#faf7ee;max-height:230px;overflow:auto}
+.catalogue-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;color:#7a6f54;font-size:10px}
+.civic-close{border:0;background:transparent;color:#8a7f63;font-size:9px}
+.civic-card{display:block;width:100%;margin-bottom:4px;padding:6px 8px;border:1px solid #e6e0cf;border-radius:2px;background:#fdfcf8;text-align:left}
+.civic-card:hover:not(:disabled){border-color:#c0b28c;background:#fbf5e6}
+.civic-card.used{opacity:.45;cursor:not-allowed}
+.civic-card strong{display:block;color:#4c5547;font:12px var(--serif)}
+.civic-card small{display:block;margin-top:2px;color:#8e8878;font-size:9px}
+.civic-card em{display:block;margin-top:3px;color:#7d8a72;font-size:9px;font-style:normal}
+.civic-card.clear{color:#9a6a55;font-size:10px;text-align:center}
 @media(max-width:760px){
   .good-name small{display:none}
   .good-row{grid-template-columns:1fr auto 44px;gap:5px}
   .stance-chip{padding:3px 6px;font-size:9px}
+  .civic-card small{display:none}
+  .civics-box{padding:7px}
 }
