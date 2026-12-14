@@ -298,12 +298,50 @@
       this.resize = new ResizeObserver(() => this.resizeCanvas());
       this.resize.observe(canvas);
       this.bind();
-      if (geo.relief) {
-        this.relief = new Image();
-        this.relief.onload = () => this.request();
-        this.relief.src = geo.relief;
-      }
+      if (geo.relief) this.useRelief(geo.relief);
       this.resizeCanvas();
+    }
+    /** The hillshade is 300 KB of base64, so it is fetched only when the
+     *  terrain view is actually opened. */
+    useRelief(source) {
+      if (!source || this.relief) return;
+      let url = String(source).trim();
+      // Accept both a raw data URL and a JSON-quoted one.
+      if (url.startsWith('"') && url.endsWith('"')) {
+        try {
+          url = JSON.parse(url);
+        } catch {
+          url = url.slice(1, -1);
+        }
+      }
+      if (!url.startsWith('data:image')) return;
+      this.relief = new Image();
+      this.relief.onload = () => this.request();
+      this.relief.src = url;
+    }
+    ensureRelief() {
+      if (this.relief || this.reliefLoading) return;
+      this.reliefLoading = true;
+      const inline = document.getElementById('relief-inline');
+      if (inline?.textContent?.trim()) {
+        this.useRelief(inline.textContent.trim());
+        return;
+      }
+      if (window.ATLAS_RELIEF) {
+        this.useRelief(window.ATLAS_RELIEF);
+        return;
+      }
+      const script = document.createElement('script');
+      script.src = 'relief.js';
+      script.onload = () => {
+        this.reliefLoading = false;
+        if (window.ATLAS_RELIEF) this.useRelief(window.ATLAS_RELIEF);
+      };
+      script.onerror = () => {
+        this.reliefLoading = false;
+        this.reliefUnavailable = true;
+      };
+      document.head.append(script);
     }
     owner(item) {
       return this.readState().owners[item.region.id] || item.region.owner;
@@ -563,6 +601,7 @@
         ctx.fill(item.path, 'evenodd');
       }
       this.visibleCount = visible.length;
+      if (this.mode === 'terrain') this.ensureRelief();
       if (this.relief?.complete && this.relief.naturalWidth) this.drawRelief(ctx);
       ctx.strokeStyle = '#776f59a8';
       ctx.lineWidth = (this.view.z > 4 ? 0.75 : 0.57) / s;

@@ -167,43 +167,18 @@
   for (const branch of BRANCHES)
     for (const node of branch.nodes) NODES.set(node.id, { ...node, branch: branch.id, branchLabel: branch.label });
 
-  /** Available / locked / done view for the UI. */
-  function status(state) {
-    ensure(state);
-    const year = state.year;
-    return BRANCHES.map((branch) => ({
-      id: branch.id,
-      label: branch.label,
-      note: branch.note,
-      nodes: branch.nodes.map((node) => {
-        const completed = done(state, node.id);
-        const prereq = node.requires ? done(state, node.requires) : true;
-        const yearOk = year >= node.year;
-        const affordable = state.treasury >= node.cost;
-        const stateName = completed
-          ? 'done'
-          : !prereq || !yearOk
-            ? 'locked'
-            : affordable
-              ? 'ready'
-              : 'short';
-        const reason = completed
-          ? '已完成'
-          : !prereq
-            ? `需要先完成「${NODES.get(node.requires)?.label || node.requires}」`
-            : !yearOk
-              ? `${node.year} 年才可推进`
-              : !affordable
-                ? `需要 ${node.cost} 国库`
-                : '可以推进';
-        return { ...node, state: stateName, reason };
-      }),
-    }));
-  }
-
   // Every country keeps its own progress. The player picks nodes by spending a
   // monthly cabinet action; other countries advance on a pace set by industry.
   const TIER_COST = [8, 12, 16];
+
+  /** A poor treasury buys less engineering, so the same project costs less in
+   *  absolute terms for a small economy — otherwise weak starts can never
+   *  afford the tree at all. */
+  function costOf(state, node) {
+    const income = Number(state?.monthlyBaseIncome) || 14;
+    const factor = Math.min(1.15, Math.max(0.45, income / 19));
+    return Math.max(4, Math.round(node.cost * factor));
+  }
 
   function tierIndexOf(node) {
     const branch = BRANCHES.find((b) => b.id === node.branch);
@@ -256,7 +231,8 @@
         const completed = mine.includes(node.id);
         const prereq = node.requires ? mine.includes(node.requires) : true;
         const yearOk = year >= node.year;
-        const affordable = playerOwned ? state.treasury >= node.cost : true;
+        const price = costOf(state, node);
+        const affordable = playerOwned ? state.treasury >= price : true;
         const stateName = completed
           ? 'done'
           : !prereq || !yearOk
@@ -271,9 +247,9 @@
             : !yearOk
               ? `${node.year} 年才可推进`
               : !affordable
-                ? `需要 ${node.cost} 国库`
+                ? `需要 ${price} 国库`
                 : '可以推进';
-        return { ...node, state: stateName, reason };
+        return { ...node, cost: price, baseCost: node.cost, state: stateName, reason };
       }),
     }));
   }
@@ -355,7 +331,9 @@
       const industry = profile?.initial?.industry ?? 30;
       // A great power should land roughly one node per 4-5 months; a small one
       // takes twice as long. Player still spends a cabinet action on each node.
-      const gain = 1.0 + (industry / 100) * 2.2;
+      // Being at war strains the same industry that drives research.
+      const atWar = Array.isArray(state.war?.active?.[code]) && state.war.active[code].length > 0;
+      const gain = (1.0 + (industry / 100) * 2.2) * (atWar ? 0.7 : 1);
       let points = (state.research[code] || 0) + gain;
       let guard = 0;
       while (guard++ < 4) {
@@ -371,14 +349,14 @@
   }
 
   /** Action descriptors so the cabinet can treat tech nodes like any other policy. */
-  function actionFor(id) {
+  function actionFor(state, id) {
     const node = NODES.get(id);
     if (!node) return null;
     return {
       id: node.id,
       label: node.label,
       description: node.text,
-      cost: node.cost,
+      cost: costOf(state, node),
       effects: { ...node.effects },
       tech: true,
       year: node.year,
@@ -405,6 +383,7 @@
     monthly,
     ensureTechs,
     actionFor,
+    costOf,
     total: NODES.size,
   };
 })();

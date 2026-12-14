@@ -585,9 +585,9 @@
       : { incomeMul: 0, attackMul: 0, defenceMul: 0, recruitDiscount: 0, supplyBonus: 0, supportDrift: 0, developmentDrift: 0 };
   }
 
-  function actionFor(id) {
+  function actionFor(state, id) {
     if (actionsById.has(id)) return actionsById.get(id);
-    return typeof root.ATLAS_TECH?.actionFor === 'function' ? root.ATLAS_TECH.actionFor(id) : null;
+    return typeof root.ATLAS_TECH?.actionFor === 'function' ? root.ATLAS_TECH.actionFor(state, id) : null;
   }
 
   function forecast(state) {
@@ -657,7 +657,7 @@
   }
 
   function canAct(state, id) {
-    const action = actionFor(id);
+    const action = actionFor(state, id);
     if (!action) return { ok: false, message: '没有这项国策。' };
     if (state?.actionUsed) return { ok: false, message: '本月的国策已经执行。' };
     if (typeof root.ATLAS_TECH?.isTech === 'function' && root.ATLAS_TECH.isTech(id)) {

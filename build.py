@@ -16,6 +16,21 @@ def bundle(source, target, geographic_source=None):
     images = {name: 'data:image/jpeg;base64,' + b64encode((source / f'atlas-{name}.jpg').read_bytes()).decode('ascii')
               for name in ['paris', 'milan']}
     page = page.replace('<!-- ATLAS_ASSETS -->', '<script>window.ATLAS_ASSETS=' + json.dumps(images) + ';</script>')
+    # The hillshade travels inside the single file as inert text so it never
+    # parses as JS; the map reads it only when the terrain view is opened.
+    relief_file = source / 'relief.js'
+    relief_block = ''
+    if relief_file.exists():
+        text = relief_file.read_text(encoding='utf-8-sig').strip()
+        text = text.split('=', 1)[1].strip().rstrip(';').strip() if '=' in text else text
+        # relief.js stores a quoted JS string; the inline block needs the raw URL.
+        if len(text) >= 2 and text[0] == '"' and text[-1] == '"':
+            try:
+                text = json.loads(text)
+            except ValueError:
+                text = text[1:-1]
+        relief_block = '<script type="text/plain" id="relief-inline">' + text + '</script>'
+    page = page.replace('<!-- ATLAS_RELIEF -->', relief_block)
     for filename in ['geography.js', 'borders.js', 'events/events-1914.js', 'events/events-1915.js',
                      'events/events-1916.js', 'events/events-1917.js', 'events/events-1918.js',
                      'simulation.js', 'tech.js', 'trade.js', 'war.js', 'map.js', 'app.js']:
@@ -29,9 +44,10 @@ def bundle(source, target, geographic_source=None):
 
 def sources_bundle(source, target):
     files = ['index.html', 'styles.css', 'interface.css', 'onboarding.css', 'war.css', 'tech.css', 'map.js', 'app.js',
-             'geography.js', 'borders.js', 'simulation.js', 'tech.js', 'trade.js', 'war.js',
+             'geography.js', 'relief.js', 'borders.js', 'simulation.js', 'tech.js', 'trade.js', 'war.js',
              'events/events-1914.js', 'events/events-1915.js', 'events/events-1916.js',
              'events/events-1917.js', 'events/events-1918.js',
+             'validate-events.js', 'test/run.js',
              'atlas-paris.jpg', 'atlas-milan.jpg', 'build.py']
     with ZipFile(target, 'w', ZIP_DEFLATED, compresslevel=7) as archive:
         for filename in files:
