@@ -320,7 +320,13 @@
     const terrainFactor = role === 'defence' ? terrain.value : 1 + (terrain.value - 1) * 0.3;
     const tech = techBonusOf(state, army.owner);
     const techFactor = 1 + (role === 'defence' ? tech.defenceMul : tech.attackMul);
-    return committed * 11 * morale * (0.55 + 0.45 * supply) * terrainFactor * techFactor;
+    // Munitions stock only exists for the player's country; allies and enemies
+    // have no managed economy and fight at nominal strength.
+    const readiness =
+      army.owner === state.player && typeof window.ATLAS_ECONOMY?.readiness === 'function'
+        ? window.ATLAS_ECONOMY.readiness(state)
+        : 1;
+    return committed * 11 * morale * (0.55 + 0.45 * supply) * terrainFactor * techFactor * readiness;
   }
 
   function fight(state, armyId, regionId) {

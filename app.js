@@ -448,6 +448,28 @@
       'other'
     );
   }
+  function economyHtml() {
+    const eco = window.ATLAS_ECONOMY;
+    if (!eco) return '';
+    const status = eco.status(state);
+    const rows = eco.goods
+      .map((good) => {
+        const short = status.shortages.includes(good.id);
+        const net = status.net[good.id];
+        return `<div class="good-row${short ? ' short' : ''}"><span class="good-name">${escape(good.label)}<small>${escape(good.note)}</small></span><span class="good-stock">${fmt(status.stock[good.id])}</span><span class="good-flow">${net >= 0 ? '+' : ''}${fmt(net)}</span></div>`;
+      })
+      .join('');
+    const stances = status.stances
+      .map(
+        (stance) =>
+          `<button class="stance-chip${stance.id === status.stance ? ' active' : ''}" data-cmd="stance" data-id="${escape(stance.id)}" title="${escape(stance.note)}">${escape(stance.label)}</button>`
+      )
+      .join('');
+    const warn = status.shortages.length
+      ? `<div class="econ-warn">短缺：${status.shortages.map((id) => escape(eco.goods.find((g) => g.id === id)?.label || id)).join('、')}　民心与工业正在承压</div>`
+      : '';
+    return `<div class="dialog-heading"><h3>国民经济</h3><span>战备 ${Math.round(status.readiness * 100)}%</span></div><div class="economy-box"><div class="good-list">${rows}</div><div class="stance-row">${stances}</div>${warn}<div class="econ-note">库存上限 ${status.cap}；低于 ${status.low} 记为短缺。军需不足会削弱部队战力。</div></div>`;
+  }
   function techTreeHtml() {
     const tech = window.ATLAS_TECH;
     if (!tech) return '';
@@ -494,7 +516,7 @@
     modal(
       '内阁与国策',
       `${country.short} · ${plainDate(monthOf(state))}`,
-      `<div class="government-ledger"><div><small>国库</small><b>${fmt(state.treasury)}</b></div><div><small>本月收入</small><b>+${fmt(f.income)}</b></div><div><small>本月支出</small><b>−${fmt(f.expense)}</b></div><div><small>发展</small><b>${fmt(state.development)}</b></div></div>${techTreeHtml()}<div class="dialog-heading"><h3>临时措施</h3><span>${state.actionUsed ? '本月已施行一项' : '不占科技树，同占本月名额'}</span></div><div class="project-list">${extras}</div>${
+      `<div class="government-ledger"><div><small>国库</small><b>${fmt(state.treasury)}</b></div><div><small>本月收入</small><b>+${fmt(f.income)}</b></div><div><small>本月支出</small><b>−${fmt(f.expense)}</b></div><div><small>发展</small><b>${fmt(state.development)}</b></div></div>${economyHtml()}${techTreeHtml()}<div class="dialog-heading"><h3>临时措施</h3><span>${state.actionUsed ? '本月已施行一项' : '不占科技树，同占本月名额'}</span></div><div class="project-list">${extras}</div>${
         window.ATLAS_TRADE.active(state).length
           ? `<div class="dialog-heading"><h3>生效商约</h3><span>每月 +${fmt(window.ATLAS_TRADE.income(state))}</span></div><div class="treaty-summary">${window.ATLAS_TRADE.active(
               state
@@ -1192,6 +1214,16 @@
         if (out.ok) {
           autoSave();
           render();
+        }
+        break;
+      }
+      case 'stance': {
+        const out = window.ATLAS_ECONOMY.setStance(state, btn.dataset.id);
+        toast(out.message, out.ok ? 'success' : 'error');
+        if (out.ok) {
+          autoSave();
+          render();
+          if (modalView === 'government') showGovernment();
         }
         break;
       }

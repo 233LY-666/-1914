@@ -512,7 +512,7 @@
       ...profile.initial, treasury: settings.treasury, debt: 0,
       monthlyBaseIncome: settings.monthlyIncome ?? profile.budget.income, monthlyBaseExpense: settings.monthlyExpense ?? profile.budget.expense,
       baseOwners: baselineOwners(), owners: { ...settings.owners }, queue: [], resolved: [], actionUsed: null,
-      techs: {}, research: {},
+      techs: {}, research: {}, economy: { stock: { grain: 40, steel: 30, supplies: 30 }, stance: 'balanced', last: null, shortages: [] },
       termYear: year, termGoals: [], termDecisions: 0, termInvestments: 0, assessments: [], terms: [], log: [] };
     state.termGoals = initialGoals(state);
     queueMonth(state);
@@ -540,6 +540,7 @@
     if (Array.isArray(raw.tech)) state.tech = raw.tech.filter(id => typeof id === 'string' && safeKey(id));
     if (record(raw.techs)) state.techs = copy(raw.techs);
     if (record(raw.research)) state.research = copy(raw.research);
+    if (record(raw.economy)) state.economy = copy(raw.economy);
     for (const key of ['log', 'assessments', 'terms']) {
       state[key] = (Array.isArray(raw[key]) ? raw[key] : []).filter(record).map(copy);
     }
@@ -737,6 +738,16 @@
         logEntry(state, 'tech', '技术红利', `已完成项目带来的长期变化：${describe(drift)}。`, drift);
     }
     const assessment = state.month % 3 === 0 ? assess(state) : null;
+    // Goods are produced and consumed before the new month starts.
+    if (typeof root.ATLAS_ECONOMY?.monthly === 'function') {
+      const econ = root.ATLAS_ECONOMY.monthly(state);
+      const penalty = root.ATLAS_ECONOMY.penalties(state);
+      if (Object.keys(penalty).length) {
+        const applied = applyEffects(state, penalty);
+        if (Object.keys(applied).length)
+          logEntry(state, 'economy', '物资短缺', `库存见底（${econ.shortages.join('、')}），${describe(applied)}。`, applied);
+      }
+    }
     state.turn++;
     state.actionUsed = null;
     if (state.month === 12) {

@@ -18,6 +18,7 @@ require(path.join(root, 'geography.js'));
 global.ATLAS_BORDERS = JSON.parse(fs.readFileSync(path.join(root, 'borders.js'), 'utf8').replace(/^window\.ATLAS_BORDERS=/, '').replace(/;\s*$/, ''));
 for (const year of [1914, 1915, 1916, 1917, 1918]) require(path.join(root, 'events', `events-${year}.js`));
 require(path.join(root, 'simulation.js'));
+require(path.join(root, 'economy.js'));
 require(path.join(root, 'tech.js'));
 require(path.join(root, 'trade.js'));
 require(path.join(root, 'war.js'));
@@ -144,6 +145,35 @@ check('simulated months', totalMonths >= owners.length * 11, `${totalMonths}`);
     packet.state.scenario.events = S.defaultScenario().events;
   const restored = S.restore(packet.state);
   check('slim save restores events', restored.scenario.events.length >= 300, `${restored.scenario.events.length}`);
+}
+
+// --- 6. goods economy -------------------------------------------------------
+{
+  const E = global.ATLAS_ECONOMY;
+  check('economy module loaded', !!E);
+  if (E) {
+    const state = S.create(S.defaultScenario(), 'FRA');
+    W.init(state);
+    let guard = 0;
+    while (S.currentEvent(state) && guard++ < 80) S.decide(state, 0, S.currentEvent(state).id);
+    for (let i = 0; i < 12; i++) {
+      const advanced = S.advance(state);
+      if (!advanced.ok) break;
+      let inner = 0;
+      while (S.currentEvent(state) && inner++ < 80) S.decide(state, 0, S.currentEvent(state).id);
+    }
+    const status = E.status(state);
+    for (const good of E.goods)
+      check(`stock ${good.id} finite`, Number.isFinite(status.stock[good.id]), String(status.stock[good.id]));
+    check('stance default', status.stance === 'balanced', status.stance);
+    check('stance switches', E.setStance(state, 'military').ok);
+    const mil = E.balance(state).production.supplies;
+    E.setStance(state, 'civil');
+    const civ = E.balance(state).production.supplies;
+    check('military stance produces more munitions', mil > civ, `${mil} vs ${civ}`);
+    const restored = S.restore(JSON.stringify(state));
+    check('economy survives save/load', !!restored.economy && !!restored.economy.stock);
+  }
 }
 
 // --- report -----------------------------------------------------------------

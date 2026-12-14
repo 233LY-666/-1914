@@ -10,7 +10,7 @@ SOURCE_DIR = Path(__file__).resolve().parent
 
 def bundle(source, target, geographic_source=None):
     page = (source / 'index.html').read_text(encoding='utf-8')
-    for filename in ['styles.css', 'interface.css', 'onboarding.css', 'war.css', 'tech.css']:
+    for filename in ['styles.css', 'interface.css', 'onboarding.css', 'war.css', 'tech.css', 'economy.css']:
         page = page.replace(f'<link rel="stylesheet" href="{filename}">',
                             '<style>\n' + (source / filename).read_text(encoding='utf-8') + '\n</style>')
     images = {name: 'data:image/jpeg;base64,' + b64encode((source / f'atlas-{name}.jpg').read_bytes()).decode('ascii')
@@ -33,7 +33,7 @@ def bundle(source, target, geographic_source=None):
     page = page.replace('<!-- ATLAS_RELIEF -->', relief_block)
     for filename in ['geography.js', 'borders.js', 'events/events-1914.js', 'events/events-1915.js',
                      'events/events-1916.js', 'events/events-1917.js', 'events/events-1918.js',
-                     'simulation.js', 'tech.js', 'trade.js', 'war.js', 'map.js', 'app.js']:
+                     'simulation.js', 'economy.js', 'tech.js', 'trade.js', 'war.js', 'map.js', 'app.js']:
         path = geographic_source if filename == 'geography.js' and geographic_source else source / filename
         script = path.read_text(encoding='utf-8-sig').replace('</script', '<\\/script')
         page = page.replace(f'<script src="{filename}"></script>', '<script>\n' + script + '\n</script>')
@@ -43,8 +43,8 @@ def bundle(source, target, geographic_source=None):
 
 
 def sources_bundle(source, target):
-    files = ['index.html', 'styles.css', 'interface.css', 'onboarding.css', 'war.css', 'tech.css', 'map.js', 'app.js',
-             'geography.js', 'relief.js', 'borders.js', 'simulation.js', 'tech.js', 'trade.js', 'war.js',
+    files = ['index.html', 'styles.css', 'interface.css', 'onboarding.css', 'war.css', 'tech.css', 'economy.css', 'map.js', 'app.js',
+             'geography.js', 'relief.js', 'borders.js', 'simulation.js', 'economy.js', 'tech.js', 'trade.js', 'war.js',
              'events/events-1914.js', 'events/events-1915.js', 'events/events-1916.js',
              'events/events-1917.js', 'events/events-1918.js',
              'validate-events.js', 'test/run.js',
