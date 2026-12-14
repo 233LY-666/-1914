@@ -17,7 +17,9 @@
   const MIN_WIN_RATIO = 1.05; // power ratio needed to take a province
   const ATTACK_LOSS_BASE = 0.3; // share of a committed corps lost in a typical assault
   const DEFEND_LOSS_BASE = 0.4;
-  const MONTHLY_UPKEEP_PER_DIVISION = 0.55;
+  // Calibrated against the 1914 budgets: even the poorest power can field its
+  // opening army without going broke, while a big one pays a visible share.
+  const MONTHLY_UPKEEP_PER_DIVISION = 0.1;
   const round = (n) => Math.round(n * 100) / 100;
   const tenth = (n) => Math.round(n * 10) / 10;
   const clamp = (n, a, b) => Math.max(a, Math.min(b, n));

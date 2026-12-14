@@ -285,6 +285,43 @@ check('simulated months', totalMonths >= owners.length * 11, `${totalMonths}`);
   }
 }
 
+// --- 11. army upkeep reaches the budget -------------------------------------
+{
+  const state = S.create(S.defaultScenario(), 'FRA');
+  W.init(state);
+  let guard = 0;
+  while (S.currentEvent(state) && guard++ < 80) S.decide(state, 0, S.currentEvent(state).id);
+  state.treasury = 500;
+  const before = S.forecast(state);
+  check('upkeep is part of the forecast', Number.isFinite(before.army) && before.army > 0, String(before.army));
+  for (let i = 0; i < 3; i++) W.recruit(state, null, 'infantry');
+  const after = S.forecast(state);
+  check('raising troops raises the monthly bill', after.expense > before.expense, `${before.expense} -> ${after.expense}`);
+  check('upkeep grows with divisions', after.army > before.army, `${before.army} -> ${after.army}`);
+  // A poor power must still be able to pay for its opening army.
+  const btn = S.create(S.defaultScenario(), 'BTN');
+  W.init(btn);
+  const poor = S.forecast(btn);
+  check('poorest start is solvent', poor.army < poor.income * 0.5, `${poor.army} vs ${poor.income}`);
+}
+
+// --- 12. retraining rescales the division count ------------------------------
+{
+  const T = global.ATLAS_TEMPLATES;
+  const state = S.create(S.defaultScenario(), 'FRA');
+  W.init(state);
+  state.treasury = 500;
+  const army = W.status(state, 'FRA').armies[0];
+  army.template = 'garrison';
+  army.divisions = 7;
+  const out = T.retrain(state, army, 'guard');
+  check('retrain succeeds', out.ok, out.message);
+  check('retrain follows the new establishment', army.divisions < 7, `${army.divisions}`);
+  check('retrain reports the shift', typeof out.message === 'string' && out.message.includes('师'), out.message);
+  const back = T.retrain(state, army, 'garrison');
+  check('retrain back restores the count', back.ok && army.divisions === 7, `${army.divisions}`);
+}
+
 if (failures.length) {
   console.error(`FAIL (${failures.length})`);
   for (const f of failures.slice(0, 20)) console.error('  -', f);

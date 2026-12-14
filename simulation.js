@@ -605,10 +605,13 @@
     const civMul = typeof root.ATLAS_CIVICS?.incomeMul === 'function' ? root.ATLAS_CIVICS.incomeMul(state) : 0;
     const leadMul = typeof root.ATLAS_LEADERS?.incomeMul === 'function' ? root.ATLAS_LEADERS.incomeMul(state) : 0;
     const income = Math.max(0, money(base * (1 + tech.incomeMul + civMul + leadMul)));
-    const operating = money(state.monthlyBaseExpense + (wartime ? 6.5 : 0));
+    // Standing armies cost money every month; the bill is weighted by division
+    // template, so heavy formations are a lasting drain rather than a one-off fee.
+    const army = typeof root.ATLAS_WAR?.upkeep === 'function' ? number(root.ATLAS_WAR.upkeep(state)) : 0;
+    const operating = money(state.monthlyBaseExpense + (wartime ? 6.5 : 0) + army);
     const repayment = money(Math.min(state.debt, Math.max(0, income - operating)));
     const expense = money(operating + repayment);
-    return { income, expense, net: money(income - expense), operating, repayment, territorial, trade, wartime, techIncome: money(base * tech.incomeMul) };
+    return { income, expense, net: money(income - expense), operating, repayment, territorial, trade, wartime, army, techIncome: money(base * tech.incomeMul) };
   }
 
   function applyEffects(state, effects) {

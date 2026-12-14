@@ -1,16 +1,37 @@
 """Build the offline edition using only the Python standard library."""
 from base64 import b64encode
 from pathlib import Path
+from re import findall
 from zipfile import ZIP_DEFLATED, ZipFile
 import argparse
 import json
 
 SOURCE_DIR = Path(__file__).resolve().parent
 
+# Files that are not referenced by index.html but still belong to the project.
+# `relief.js` is fetched lazily by map.js, so it never appears as a <script src>.
+EXTRA_SOURCES = [
+    'relief.js', 'validate-events.js', 'test/run.js', 'build.py',
+    'README.md', 'LICENSE', 'LICENSES.md', 'LICENSES-HISTORICAL-BASEMAPS.txt',
+    'atlas-paris.jpg', 'atlas-milan.jpg',
+]
+
+
+def page_assets(page):
+    """Every stylesheet and script index.html asks for, in page order.
+
+    Deriving the list from the page keeps the bundler honest: a new module only
+    has to be added to index.html and both build targets pick it up.
+    """
+    styles = findall(r'<link rel="stylesheet" href="([^"]+)">', page)
+    scripts = findall(r'<script src="([^"]+)"></script>', page)
+    return styles, scripts
+
 
 def bundle(source, target, geographic_source=None):
     page = (source / 'index.html').read_text(encoding='utf-8')
-    for filename in ['styles.css', 'interface.css', 'onboarding.css', 'war.css', 'tech.css', 'economy.css']:
+    styles, scripts = page_assets(page)
+    for filename in styles:
         page = page.replace(f'<link rel="stylesheet" href="{filename}">',
                             '<style>\n' + (source / filename).read_text(encoding='utf-8') + '\n</style>')
     images = {name: 'data:image/jpeg;base64,' + b64encode((source / f'atlas-{name}.jpg').read_bytes()).decode('ascii')
@@ -31,27 +52,30 @@ def bundle(source, target, geographic_source=None):
                 text = text[1:-1]
         relief_block = '<script type="text/plain" id="relief-inline">' + text + '</script>'
     page = page.replace('<!-- ATLAS_RELIEF -->', relief_block)
-    for filename in ['geography.js', 'borders.js', 'events/events-1914.js', 'events/events-1915.js',
-                     'events/events-1916.js', 'events/events-1917.js', 'events/events-1918.js',
-                     'simulation.js', 'economy.js', 'civics.js', 'leaders.js', 'templates.js', 'tech.js', 'trade.js', 'war.js', 'map.js', 'app.js']:
+    for filename in scripts:
         path = geographic_source if filename == 'geography.js' and geographic_source else source / filename
         script = path.read_text(encoding='utf-8-sig').replace('</script', '<\\/script')
         page = page.replace(f'<script src="{filename}"></script>', '<script>\n' + script + '\n</script>')
+    leftover = findall(r'<script src="([^"]+)"></script>', page)
+    if leftover:
+        raise SystemExit('build.py 没有内联这些脚本：' + '、'.join(leftover))
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(page, encoding='utf-8')
     return target
 
 
 def sources_bundle(source, target):
-    files = ['index.html', 'styles.css', 'interface.css', 'onboarding.css', 'war.css', 'tech.css', 'economy.css', 'map.js', 'app.js',
-             'geography.js', 'relief.js', 'borders.js', 'simulation.js', 'economy.js', 'tech.js', 'trade.js', 'war.js',
-             'events/events-1914.js', 'events/events-1915.js', 'events/events-1916.js',
-             'events/events-1917.js', 'events/events-1918.js',
-             'validate-events.js', 'test/run.js',
-             'atlas-paris.jpg', 'atlas-milan.jpg', 'build.py']
+    page = (source / 'index.html').read_text(encoding='utf-8')
+    styles, scripts = page_assets(page)
+    files = list(dict.fromkeys(styles + scripts + EXTRA_SOURCES))
+    missing = [name for name in files if not (source / name).exists()]
+    if missing:
+        raise SystemExit('build.py 找不到这些文件：' + '、'.join(missing))
+    target.parent.mkdir(parents=True, exist_ok=True)
     with ZipFile(target, 'w', ZIP_DEFLATED, compresslevel=7) as archive:
         for filename in files:
             archive.write(source / filename, 'atlas1914/' + filename)
+    return target
 
 
 if __name__ == '__main__':
@@ -63,5 +87,5 @@ if __name__ == '__main__':
     output = bundle(SOURCE_DIR, args.output, args.geography)
     print(f'HTML: {output} ({output.stat().st_size:,} bytes)')
     if args.archive:
-        sources_bundle(SOURCE_DIR, args.archive)
-        print(f'ZIP: {args.archive} ({args.archive.stat().st_size:,} bytes)')
+        archive_path = sources_bundle(SOURCE_DIR, args.archive)
+        print(f'ZIP: {archive_path} ({archive_path.stat().st_size:,} bytes)')

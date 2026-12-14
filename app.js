@@ -309,7 +309,19 @@
         const template = window.ATLAS_TEMPLATES
           ? window.ATLAS_TEMPLATES.of(army.template)
           : { label: '步兵师', note: '' };
-        return `<div class="corps-row"><div class="corps-head"><span class="corps-name">${escape(army.name)}</span><span class="corps-stat">${army.divisions} 师 · 士气 ${Math.round(army.morale)}</span></div><div class="corps-meta">驻 ${escape(region?.name || army.region)} · 补给 ${Math.round(army.supply)}% · <span class="corps-tpl" title="${escape(template.note)}">${escape(template.label)}</span></div>${targetButtons ? `<div class="corps-targets">${targetButtons}</div>` : enemies.length ? '' : '<div class="corps-hint">与邻国交战后方可进攻</div>'}</div>`;
+        const retrainOptions = window.ATLAS_TEMPLATES
+          ? window.ATLAS_TEMPLATES.status()
+              .filter((tpl) => tpl.id !== army.template)
+              .map(
+                (tpl) =>
+                  `<button class="retrain-opt" data-cmd="retrain" data-army="${escape(army.id)}" data-tpl="${escape(tpl.id)}" title="${escape(tpl.note)}">改${escape(tpl.label)}</button>`
+              )
+              .join('')
+          : '';
+        const retrain = retrainOptions
+          ? `<details class="retrain-box"><summary title="花国库换编制，兵力按新编制重算">整编 ▾</summary><div class="retrain-list">${retrainOptions}</div></details>`
+          : '';
+        return `<div class="corps-row"><div class="corps-head"><span class="corps-name">${escape(army.name)}</span><span class="corps-stat">${army.divisions} 师 · 士气 ${Math.round(army.morale)}</span></div><div class="corps-meta">驻 ${escape(region?.name || army.region)} · 补给 ${Math.round(army.supply)}% · <span class="corps-tpl" title="${escape(template.note)}">${escape(template.label)}</span>${retrain}</div>${targetButtons ? `<div class="corps-targets">${targetButtons}</div>` : enemies.length ? '' : '<div class="corps-hint">与邻国交战后方可进攻</div>'}</div>`;
       })
       .join('');
     const recruit = war.canRecruit(state);
@@ -700,7 +712,7 @@
     modal(
       '在世界地图上执政',
       '玩法手册  /  FIELD GUIDE',
-      `<div class="help-list"><div><b>选择国家</b><p>点击地图或搜索国名。初始执政法国，其他国家档案中有「以该国开局」按钮。</p></div><div><b>指挥陆军</b><p>右侧「陆军」列出你的军团。先向邻国宣战，军团所在省旁边出现可进攻的目标，点一下就打。打赢占领该地区，地图颜色随之改变；打输要付出血的代价。</p></div><div><b>兵棋规则</b><p>每个军团每月只能行动一次。一次进攻最多投入 15 个师，防守方阵线只能容纳 10 个师，所以集中兵力才能突破。山地、丘陵会削弱进攻方。补给耗尽会掉兵，士气低下的部队会崩。</p></div><div><b>征召与补充</b><p>「征召军团」花 12 国库换 6 个师，落在首都所在省。打光的部队会从兵员池自动补充，兵员耗尽就只能停战。</p></div><div><b>技术与国策</b><p>「国政」里是一棵 4 条分支、12 个节点的科技树：铁路运输、工业产能、教育与技术、民生动员。每月只能推进一项，后面的节点要先完成前面的，并到指定年份才解锁。完成后永久生效，比如铁路线提高补给恢复、工业线提高收入和降低征召成本。</p></div><div><b>度过一个月</b><p>在「国政」中推进一项技术或临时措施，处理内阁公文，然后点「结束本月」。敌方会在月末反攻。</p></div><div><b>编写剧本</b><p>「编辑」可以改起始年月、资金、地区归属与事件。保存后「以此开局」。</p></div></div><div class="shortcut-list"><span><kbd>/</kbd>查找国家</span><span><kbd>F</kbd>重置地图</span><span><kbd>＋ / −</kbd>缩放</span><span><kbd>Esc</kbd>关闭面板</span></div>`
+      `<div class="help-list"><div><b>选择国家</b><p>点击地图或搜索国名。初始执政法国，其他国家档案中有「以该国开局」按钮。</p></div><div><b>指挥陆军</b><p>右侧「陆军」列出你的军团。先向邻国宣战，军团所在省旁边出现可进攻的目标，点一下就打。打赢占领该地区，地图颜色随之改变；打输要付出血的代价。</p></div><div><b>兵棋规则</b><p>每个军团每月只能行动一次。一次进攻最多投入 15 个师，防守方阵线只能容纳 10 个师，所以集中兵力才能突破。山地、丘陵会削弱进攻方。补给耗尽会掉兵，士气低下的部队会崩。</p></div><div><b>征召与编制</b><p>「征召军团」展开四种师编制：步兵师最便宜、炮兵师进攻强、近卫师攻守均衡但最贵、守备师防守强且最省。编制决定带走几个师、花多少国库、每月维持多少——军费每月从国库扣，养兵是有成本的。已组建的军团可以花国库整编，兵力会按新编制重算。打光的部队会从兵员池自动补充，兵员耗尽就只能停战。</p></div><div><b>战线</b><p>与邻国交战后，面板会显示「战线 X / Y 省有驻军」。点「自动填线」，多余军团会沿己方领土逐月调往无人驻守的前线省份；海外前线没有陆路可通，会单独提示。</p></div><div><b>技术与国策</b><p>「国政」里是一棵 4 条分支、12 个节点的科技树：铁路运输、工业产能、教育与技术、民生动员。每月只能推进一项，后面的节点要先完成前面的，并到指定年份才解锁。完成后永久生效，比如铁路线提高补给恢复、工业线提高收入和降低征召成本。每个国家各研究各的，对手也在推进。</p></div><div><b>施政与民生</b><p>「国政」有 3 个政令位，从 10 张政令卡里挑，每张一得一失。下方民生指数（0–100）≥72 持续半年进入黄金时代（收入 +8%），≤32 持续半年陷入社会动荡（收入 −8%）。指数会向 50 回归，想长期待在黄金时代得持续投入。</p></div><div><b>将帅与内阁</b><p>3 位将领各有特质，指派到军团后才生效；打赢一场仗晋升一级，最多 4 级。3 个部职（财政/工业/教育）各两位人选，每月持续影响收入、产业、民心或发展。</p></div><div><b>三类物资</b><p>每月生产并消耗粮食、钢铁、军需。库存低于 8 记为短缺：缺粮掉民心、缺钢掉工业、缺军需直接削弱部队战力。三种生产方针随时切换，打仗前最好切到军工优先。</p></div><div><b>度过一个月</b><p>在「国政」中推进一项技术或临时措施，处理内阁公文，然后点「结束本月」。敌方会在月末反攻。</p></div><div><b>编写剧本</b><p>「编辑」可以改起始年月、资金、地区归属与事件。保存后「以此开局」。</p></div></div><div class="shortcut-list"><span><kbd>/</kbd>查找国家</span><span><kbd>F</kbd>重置地图</span><span><kbd>＋ / −</kbd>缩放</span><span><kbd>Esc</kbd>关闭面板</span></div>`
     );
   }
   function showSources() {
@@ -1308,15 +1320,6 @@
         }
         break;
       }
-      case 'recruit': {
-        const out = window.ATLAS_WAR.recruit(state);
-        toast(out.message, out.ok ? 'success' : 'error');
-        if (out.ok) {
-          autoSave();
-          render();
-        }
-        break;
-      }
       case 'hold-line': {
         const out = window.ATLAS_WAR.holdLine(state);
         toast(out.message, out.ok ? 'success' : 'error');
@@ -1328,6 +1331,15 @@
       }
       case 'recruit-tpl': {
         const out = window.ATLAS_WAR.recruit(state, null, btn.dataset.tpl);
+        toast(out.message, out.ok ? 'success' : 'error');
+        if (out.ok) {
+          autoSave();
+          render();
+        }
+        break;
+      }
+      case 'retrain': {
+        const out = window.ATLAS_WAR.retrain(state, btn.dataset.army, btn.dataset.tpl);
         toast(out.message, out.ok ? 'success' : 'error');
         if (out.ok) {
           autoSave();

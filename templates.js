@@ -69,17 +69,25 @@
     return Math.max(4, baseCost + (of(templateId).costExtra || 0));
   }
 
-  /** Switch an existing corps to another template for a fee. */
+  /** Switch an existing corps to another template for a fee.
+   *  The same men are reorganised, so the division count follows the new
+   *  establishment: seven garrison divisions become four guard divisions.
+   *  Without this the cheap template would be a free upgrade path. */
   function retrain(state, army, templateId) {
-    const tpl = of(templateId);
     if (!BY_ID.has(templateId)) return { ok: false, message: '没有这种编制。' };
     if (army.template === templateId) return { ok: false, message: '该军团已是这种编制。' };
-    const fee = Math.max(4, Math.round((tpl.costExtra || 0) + 8));
+    const from = of(army.template);
+    const to = of(templateId);
+    const fee = Math.max(4, Math.round((to.costExtra || 0) + 8));
     if (state.treasury < fee) return { ok: false, message: `整编需要 ${fee} 国库。` };
+    const before = army.divisions;
+    const after = Math.max(1, Math.round((before * to.divisions) / from.divisions));
     state.treasury = Math.round((state.treasury - fee) * 100) / 100;
     army.template = templateId;
+    army.divisions = after;
     army.morale = Math.max(20, round((army.morale || 60) - 8));
-    return { ok: true, message: `${army.name}整编为${tpl.label}。`, fee };
+    const shift = after === before ? '' : `兵力由 ${before} 师调整为 ${after} 师。`;
+    return { ok: true, message: `${army.name}整编为${to.label}。${shift}`, fee, before, after };
   }
 
   function bonusOf(army) {

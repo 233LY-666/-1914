@@ -85,3 +85,13 @@
 .recruit-opt strong{display:block;color:#4c5547;font:12px var(--serif)}
 .recruit-opt small{display:block;margin-top:2px;color:#8e8878;font-size:9px}
 .recruit-opt em{display:block;margin-top:3px;color:#7d8a72;font-size:9px;font-style:normal}
+
+/* Retraining an existing corps. */
+.retrain-box{position:relative;display:inline-block;margin-left:6px}
+.retrain-box summary{list-style:none;display:inline-flex;cursor:pointer;padding:1px 5px;border:1px solid #e2ddcc;border-radius:2px;background:#f8f3e6;color:#8a7c5e;font-size:9px}
+.retrain-box summary::-webkit-details-marker{display:none}
+.retrain-box summary:hover{border-color:#c3b795;color:#6f6446}
+.retrain-list{position:absolute;bottom:20px;left:0;z-index:9;width:120px;display:flex;flex-direction:column;gap:3px;padding:5px;border:1px solid #e0d9c8;border-radius:3px;background:#fdfbf5;box-shadow:0 6px 20px #2a2a2018}
+.retrain-opt{padding:4px 7px;border:1px solid #e6e0cf;border-radius:2px;background:#fdfcf8;color:#6d6f60;font-size:9px;text-align:left}
+.retrain-opt:hover:not(:disabled){border-color:#c0b28c;background:#fbf5e6}
+.retrain-opt:disabled{opacity:.5;cursor:not-allowed}
