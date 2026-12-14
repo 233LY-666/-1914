@@ -246,6 +246,22 @@ check('simulated months', totalMonths >= owners.length * 11, `${totalMonths}`);
   }
 }
 
+// --- 9. front line ---------------------------------------------------------
+{
+  const state = S.create(S.defaultScenario(), 'FRA');
+  W.init(state);
+  W.declare(state, 'FRA', 'DEU');
+  const front = W.frontLine(state, 'FRA');
+  check('front line detected', front.length > 0, String(front.length));
+  const army = W.status(state, 'FRA').armies[0];
+  check('front touches the enemy', W.neighbourList(army.region).some((id) => W.ownerOf(state, id) === 'DEU'));
+  const result = W.holdLine(state);
+  check('holdLine returns a report', typeof result.message === 'string' && result.message.length > 0);
+  const noWar = S.create(S.defaultScenario(), 'FRA');
+  W.init(noWar);
+  check('no front without war', W.frontLine(noWar, 'FRA').length === 0);
+}
+
 if (failures.length) {
   console.error(`FAIL (${failures.length})`);
   for (const f of failures.slice(0, 20)) console.error('  -', f);

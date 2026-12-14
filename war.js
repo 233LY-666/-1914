@@ -256,6 +256,124 @@
     return war.active[code] || [];
   }
 
+  /* ---------- front line ---------- */
+  /** Own provinces that touch a country we are at war with. */
+  function frontLine(state, code = state.player) {
+    const enemies = new Set(enemiesOf(state, code));
+    if (!enemies.size) return [];
+    const regions = geo()?.regions || [];
+    const out = [];
+    for (const region of regions) {
+      if (ownerOf(state, region.id) !== code) continue;
+      const touches = neighbourList(region.id).some((id) => enemies.has(ownerOf(state, id)));
+      if (touches) out.push(region.id);
+    }
+    return out;
+  }
+
+  /**
+   * Balance the front: every front province should hold at least one corps.
+   * Surplus corps on a crowded front province are moved to an empty one, one
+   * legal step per month. Corps that cannot reach anything this month stay put.
+   */
+  function holdLine(state, code = state.player) {
+    const war = ensure(state);
+    const front = new Set(frontLine(state, code));
+    if (!front.size) return { ok: false, message: '当前没有陆上接壤的交战国，无法布置战线。', moved: 0, open: 0 };
+
+    const units = Object.values(war.armies).filter((a) => a.owner === code && a.divisions > 0);
+    const countAt = (id) => units.filter((a) => a.region === id).length;
+
+    // Provinces with no garrison at all are the goals, in a stable order.
+    // Only front provinces reachable overland from our own provinces can be
+    // garrisoned; oversea fronts need naval transport and are reported separately.
+    const reachable = (from) => {
+      const seen = new Set([from]);
+      const queue = [from];
+      while (queue.length) {
+        const current = queue.shift();
+        for (const next of neighbourList(current)) {
+          if (seen.has(next) || ownerOf(state, next) !== code) continue;
+          seen.add(next);
+          queue.push(next);
+        }
+      }
+      return seen;
+    };
+    const homeRegion = units[0]?.region;
+    const reach = homeRegion ? reachable(homeRegion) : new Set();
+    const openNow = () => [...front].filter((id) => countAt(id) === 0 && reach.has(id));
+    const stranded = [...front].filter((id) => countAt(id) === 0 && !reach.has(id));
+    let moved = 0;
+    for (const goalId of openNow()) {
+      const donors = [...front]
+        .filter((id) => countAt(id) > 1 && id !== goalId)
+        .sort((a, b) => countAt(b) - countAt(a));
+      let done = false;
+      for (const donorId of donors) {
+        const army = units.find((a) => a.region === donorId && !war.used[a.id]);
+        if (!army) continue;
+        const step = nextStepToward(state, code, donorId, new Set([goalId]), front);
+        if (!step) continue;
+        army.region = step;
+        war.used[army.id] = 'moved';
+        moved++;
+        done = true;
+        break;
+      }
+      if (!done) continue;
+    }
+
+    const open = openNow();
+    const strandedNote = stranded.length ? `；另有 ${stranded.length} 个海外前线暂无法派兵` : '';
+    if (!moved) {
+      return {
+        ok: false,
+        moved: 0,
+        open: open.length,
+        stranded: stranded.length,
+        message: open.length
+          ? `战线仍有 ${open.length} 个省份无人驻守，但本月没有可机动到位的军团${strandedNote}。`
+          : stranded.length
+            ? `陆路前线已全部驻守${strandedNote}。`
+            : '前线各省都已驻军。',
+      };
+    }
+    return {
+      ok: true,
+      moved,
+      open: open.length,
+      stranded: stranded.length,
+      message: open.length
+        ? `${moved} 个军团调整了位置，仍有 ${open.length} 个前线省份空着${strandedNote}。`
+        : `${moved} 个军团调整了位置，陆路前线已全部驻守${strandedNote}。`,
+    };
+  }
+
+  /** One legal step from `from` along own territory toward any goal province. */
+  function nextStepToward(state, code, from, goals, front) {
+    if (!goals.size) return null;
+    const prev = new Map([[from, null]]);
+    const queue = [from];
+    let goal = null;
+    while (queue.length && !goal) {
+      const current = queue.shift();
+      for (const next of neighbourList(current)) {
+        if (prev.has(next) || ownerOf(state, next) !== code) continue;
+        prev.set(next, current);
+        if (goals.has(next)) {
+          goal = next;
+          break;
+        }
+        queue.push(next);
+      }
+    }
+    if (!goal) return null;
+    let step = goal;
+    while (prev.get(step) !== from && prev.get(step) != null) step = prev.get(step);
+    return prev.get(step) === from && step !== from ? step : null;
+  }
+
   /* ---------- orders ---------- */
   function canMove(state, army, regionId) {
     if (!army) return { ok: false, message: '找不到这支部队。' };
@@ -657,6 +775,8 @@
     recruit,
     canRecruit,
     recruitCost,
+    frontLine,
+    holdLine,
     RECRUIT_COST,
     MAX_ARMIES,
   };
