@@ -642,12 +642,22 @@
     return parts.join('，') || '账面指标持平';
   }
 
+  /** A small economy feels the same decree in smaller absolute numbers.
+   *  Scaling keeps poor starts solvent while rich powers keep their full weight. */
+  function fiscalScale(state) {
+    const income = number(state.monthlyBaseIncome, 14);
+    return clamp(income / 19, 0.55, 1.15);
+  }
+
   function decide(state, index, expectedId) {
     const item = currentEvent(state);
     if (!item) return { ok: false, message: '本月没有待议公文。' };
     if (expectedId !== undefined && expectedId !== item.id) return { ok: false, message: '当前待议公文已更新。' };
     if (!Number.isInteger(index) || index < 0 || index >= item.options.length) return { ok: false, message: '请选择有效的议案选项。' };
-    const selected = item.options[index], effects = applyEffects(state, selected.effects);
+    const selected = item.options[index];
+    const scaled = { ...selected.effects };
+    if (number(scaled.treasury, 0)) scaled.treasury = money(number(scaled.treasury) * fiscalScale(state));
+    const effects = applyEffects(state, scaled);
     state.queue.shift();
     state.resolved.push(item.id);
     state.termDecisions++;
