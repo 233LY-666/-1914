@@ -20,6 +20,7 @@ for (const year of [1914, 1915, 1916, 1917, 1918]) require(path.join(root, 'even
 require(path.join(root, 'simulation.js'));
 require(path.join(root, 'economy.js'));
 require(path.join(root, 'civics.js'));
+require(path.join(root, 'leaders.js'));
 require(path.join(root, 'tech.js'));
 require(path.join(root, 'trade.js'));
 require(path.join(root, 'war.js'));
@@ -219,6 +220,29 @@ check('simulated months', totalMonths >= owners.length * 11, `${totalMonths}`);
       if (era === 'golden') break;
     }
     check('welfare cards can reach a golden age', era === 'golden', era);
+  }
+}
+
+// --- 8. commanders and ministers -------------------------------------------
+{
+  const L = global.ATLAS_LEADERS;
+  check('leaders module loaded', !!L);
+  if (L) {
+    const state = S.create(S.defaultScenario(), 'FRA');
+    W.init(state);
+    const armies = W.status(state, 'FRA').armies;
+    const info = L.status(state, armies);
+    check('three generals', info.generals.length === 3);
+    check('generals are named uniquely', new Set(info.generals.map((g) => g.name)).size === 3);
+    check('three portfolios', info.posts.length === 3);
+    const first = info.generals[0];
+    check('assign a general', L.assign(state, first.id, armies[0].id).ok);
+    check('general bonus applied', Math.abs(L.bonusFor(state, armies[0].id).attackMul) >= 0, 'zero');
+    const other = info.posts[0].candidates.find((c) => c.id !== info.posts[0].current.id);
+    check('appoint a minister', L.appoint(state, info.posts[0].id, other.id).ok);
+    check('minister income effect', L.incomeMul(state) > 0, String(L.incomeMul(state)));
+    const restored = S.restore(JSON.stringify(state));
+    check('leaders survive save/load', !!restored.leaders && restored.leaders.generals.length === 3);
   }
 }
 

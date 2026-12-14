@@ -449,6 +449,38 @@
       'other'
     );
   }
+  function leadersHtml() {
+    const L = window.ATLAS_LEADERS;
+    const war = window.ATLAS_WAR;
+    if (!L || !war) return '';
+    const status = L.status(state, war.status(state, state.player).armies);
+    const armies = war.status(state, state.player).armies;
+    const generalRows = status.generals
+      .map((g) => {
+        const options = ['<option value="">待命</option>']
+          .concat(
+            armies.map(
+              (army) =>
+                `<option value="${escape(army.id)}" ${g.army === army.id ? 'selected' : ''}>${escape(army.name)}</option>`
+            )
+          )
+          .join('');
+        return `<div class="leader-row"><span class="leader-main"><strong>${escape(g.name)}</strong><small>${escape(g.traitInfo.label)} · ${escape(g.traitInfo.note)} · Lv ${g.level}</small></span><select class="general-select" data-general="${escape(g.id)}" aria-label="为${escape(g.name)}指定军团">${options}</select></div>`;
+      })
+      .join('');
+    const postRows = status.posts
+      .map((post) => {
+        const buttons = post.candidates
+          .map(
+            (cand) =>
+              `<button class="post-cand${cand.id === post.current.id ? ' active' : ''}" data-cmd="appoint" data-post="${escape(post.id)}" data-cand="${escape(cand.id)}" title="${escape(cand.note)}">${escape(cand.name)}</button>`
+          )
+          .join('');
+        return `<div class="leader-row"><span class="leader-main"><strong>${escape(post.label)}</strong><small>${escape(post.current.note)}</small></span><div class="post-cands">${buttons}</div></div>`;
+      })
+      .join('');
+    return `<div class="dialog-heading"><h3>将帅与内阁</h3><span>${status.generals.filter((g) => g.army).length} 位将领已带兵</span></div><div class="leaders-box"><div class="leader-group"><div class="leader-head">将领<small>胜仗可晋升，每级 +3% 进攻</small></div>${generalRows}</div><div class="leader-group"><div class="leader-head">内阁<small>官员每月带来持续影响</small></div>${postRows}</div></div>`;
+  }
   function civicsHtml() {
     const civ = window.ATLAS_CIVICS;
     if (!civ) return '';
@@ -542,7 +574,7 @@
     modal(
       '内阁与国策',
       `${country.short} · ${plainDate(monthOf(state))}`,
-      `<div class="government-ledger"><div><small>国库</small><b>${fmt(state.treasury)}</b></div><div><small>本月收入</small><b>+${fmt(f.income)}</b></div><div><small>本月支出</small><b>−${fmt(f.expense)}</b></div><div><small>发展</small><b>${fmt(state.development)}</b></div></div>${civicsHtml()}${economyHtml()}${techTreeHtml()}<div class="dialog-heading"><h3>临时措施</h3><span>${state.actionUsed ? '本月已施行一项' : '不占科技树，同占本月名额'}</span></div><div class="project-list">${extras}</div>${
+      `<div class="government-ledger"><div><small>国库</small><b>${fmt(state.treasury)}</b></div><div><small>本月收入</small><b>+${fmt(f.income)}</b></div><div><small>本月支出</small><b>−${fmt(f.expense)}</b></div><div><small>发展</small><b>${fmt(state.development)}</b></div></div>${civicsHtml()}${economyHtml()}${leadersHtml()}${techTreeHtml()}<div class="dialog-heading"><h3>临时措施</h3><span>${state.actionUsed ? '本月已施行一项' : '不占科技树，同占本月名额'}</span></div><div class="project-list">${extras}</div>${
         window.ATLAS_TRADE.active(state).length
           ? `<div class="dialog-heading"><h3>生效商约</h3><span>每月 +${fmt(window.ATLAS_TRADE.income(state))}</span></div><div class="treaty-summary">${window.ATLAS_TRADE.active(
               state
@@ -1248,6 +1280,16 @@
         }
         break;
       }
+      case 'appoint': {
+        const out = window.ATLAS_LEADERS.appoint(state, btn.dataset.post, btn.dataset.cand);
+        toast(out.message, out.ok ? 'success' : 'error');
+        if (out.ok) {
+          autoSave();
+          render();
+          showGovernment();
+        }
+        break;
+      }
       case 'attack': {
         const out = window.ATLAS_WAR.fight(state, btn.dataset.army, btn.dataset.region);
         toast(out.message, out.ok ? 'success' : 'error');
@@ -1362,6 +1404,15 @@
   $('player-home').onclick = () => chooseCountry(state.player);
   $('modal').addEventListener('change', (e) => {
     if (e.target.id === 'start-country') updateCountryPicker(e.target.value);
+    if (e.target.classList.contains('general-select')) {
+      const out = window.ATLAS_LEADERS.assign(state, e.target.dataset.general, e.target.value || null);
+      toast(out.message, out.ok ? 'success' : 'error');
+      if (out.ok) {
+        autoSave();
+        render();
+        showGovernment();
+      }
+    }
   });
   $('nav-government').onclick = showGovernment;
   $('nav-history').onclick = () => showHistory();

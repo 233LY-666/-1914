@@ -514,6 +514,7 @@
       baseOwners: baselineOwners(), owners: { ...settings.owners }, queue: [], resolved: [], actionUsed: null,
       techs: {}, research: {}, economy: { stock: { grain: 40, steel: 30, supplies: 30 }, stance: 'balanced', last: null, shortages: [] },
       civics: { slots: [null, null, null], wellbeing: 50, era: 'normal', streak: 0, history: [] },
+      leaders: null,
       termYear: year, termGoals: [], termDecisions: 0, termInvestments: 0, assessments: [], terms: [], log: [] };
     state.termGoals = initialGoals(state);
     queueMonth(state);
@@ -543,6 +544,7 @@
     if (record(raw.research)) state.research = copy(raw.research);
     if (record(raw.economy)) state.economy = copy(raw.economy);
     if (record(raw.civics)) state.civics = copy(raw.civics);
+    if (record(raw.leaders)) state.leaders = copy(raw.leaders);
     for (const key of ['log', 'assessments', 'terms']) {
       state[key] = (Array.isArray(raw[key]) ? raw[key] : []).filter(record).map(copy);
     }
@@ -601,7 +603,8 @@
     const base = state.monthlyBaseIncome + state.industry * 0.13 + state.development * 0.08 + territorial + trade;
     const tech = techBonus(state);
     const civMul = typeof root.ATLAS_CIVICS?.incomeMul === 'function' ? root.ATLAS_CIVICS.incomeMul(state) : 0;
-    const income = Math.max(0, money(base * (1 + tech.incomeMul + civMul)));
+    const leadMul = typeof root.ATLAS_LEADERS?.incomeMul === 'function' ? root.ATLAS_LEADERS.incomeMul(state) : 0;
+    const income = Math.max(0, money(base * (1 + tech.incomeMul + civMul + leadMul)));
     const operating = money(state.monthlyBaseExpense + (wartime ? 6.5 : 0));
     const repayment = money(Math.min(state.debt, Math.max(0, income - operating)));
     const expense = money(operating + repayment);
@@ -758,6 +761,11 @@
       if (Object.keys(applied).length)
         logEntry(state, 'civics', '政令执行', `现行政令的月度影响：${describe(applied)}。`, applied);
       if (civ.event) logEntry(state, 'civics', civ.event.title, civ.event.text, {});
+    }
+    // Ministers keep working while the cabinet is away.
+    if (typeof root.ATLAS_LEADERS?.monthly === 'function') {
+      const lead = root.ATLAS_LEADERS.monthly(state);
+      if (Object.keys(lead).length) applyEffects(state, lead);
     }
     state.turn++;
     state.actionUsed = null;

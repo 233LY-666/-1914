@@ -326,7 +326,13 @@
       army.owner === state.player && typeof window.ATLAS_ECONOMY?.readiness === 'function'
         ? window.ATLAS_ECONOMY.readiness(state)
         : 1;
-    return committed * 11 * morale * (0.55 + 0.45 * supply) * terrainFactor * techFactor * readiness;
+    // A named commander only leads the player's own corps.
+    const command =
+      army.owner === state.player && typeof window.ATLAS_LEADERS?.bonusFor === 'function'
+        ? window.ATLAS_LEADERS.bonusFor(state, army.id)
+        : { attackMul: 0, defenceMul: 0 };
+    const commandFactor = 1 + (role === 'defence' ? command.defenceMul || 0 : command.attackMul || 0);
+    return committed * 11 * morale * (0.55 + 0.45 * supply) * terrainFactor * techFactor * readiness * commandFactor;
   }
 
   function fight(state, armyId, regionId) {
@@ -418,6 +424,11 @@
       divisionsCommitted: totalDivisions,
     };
     war.lastBattle = battle;
+    // A victory earns the commanding general a level.
+    if (won && army.owner === state.player && typeof window.ATLAS_LEADERS?.promote === 'function') {
+      const promoted = window.ATLAS_LEADERS.promote(state, army.id);
+      if (promoted) battle.promoted = { name: promoted.name, level: promoted.level };
+    }
     for (const entry of column) if (war.armies[entry.unit.id]) war.used[entry.unit.id] = 'fought';
     if (!war.armies[army.id]) war.used[army.id] = 'fought';
     return { ok: true, message: `${battle.regionName}${won ? '攻占成功' : '进攻受阻'}，损失 ${attackLossTotal} 个师。`, battle };
