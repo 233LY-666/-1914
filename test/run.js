@@ -21,6 +21,7 @@ require(path.join(root, 'simulation.js'));
 require(path.join(root, 'economy.js'));
 require(path.join(root, 'civics.js'));
 require(path.join(root, 'leaders.js'));
+require(path.join(root, 'templates.js'));
 require(path.join(root, 'tech.js'));
 require(path.join(root, 'trade.js'));
 require(path.join(root, 'war.js'));
@@ -260,6 +261,28 @@ check('simulated months', totalMonths >= owners.length * 11, `${totalMonths}`);
   const noWar = S.create(S.defaultScenario(), 'FRA');
   W.init(noWar);
   check('no front without war', W.frontLine(noWar, 'FRA').length === 0);
+}
+
+// --- 10. division templates -------------------------------------------------
+{
+  const T = global.ATLAS_TEMPLATES;
+  check('templates loaded', !!T);
+  if (T) {
+    const state = S.create(S.defaultScenario(), 'FRA');
+    W.init(state);
+    check('four templates', T.status().length === 4);
+    const before = state.treasury;
+    const quote = W.canRecruit(state, 'FRA', 'artillery');
+    check('artillery costs more than infantry', quote.cost > W.canRecruit(state, 'FRA', 'infantry').cost, `${quote.cost}`);
+    const raised = W.recruit(state, null, 'artillery');
+    check('recruit artillery', raised.ok && raised.army.template === 'artillery');
+    check('treasury charged', state.treasury < before);
+    const army = W.status(state, 'FRA').armies.find((a) => a.template === 'artillery');
+    const bonus = T.bonusOf(army);
+    check('artillery has attack bonus', bonus.attackMul > 0, String(bonus.attackMul));
+    const restored = S.restore(JSON.stringify(state));
+    check('templates survive save/load', W.status(restored, 'FRA').armies.some((a) => a.template === 'artillery'));
+  }
 }
 
 if (failures.length) {

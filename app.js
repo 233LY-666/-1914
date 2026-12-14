@@ -306,7 +306,10 @@
               `<button class="corps-target" data-cmd="attack" data-army="${escape(army.id)}" data-region="${escape(id)}">进攻 ${escape(regionById.get(id)?.name || id)}</button>`
           )
           .join('');
-        return `<div class="corps-row"><div class="corps-head"><span class="corps-name">${escape(army.name)}</span><span class="corps-stat">${army.divisions} 师 · 士气 ${Math.round(army.morale)}</span></div><div class="corps-meta">驻 ${escape(region?.name || army.region)} · 补给 ${Math.round(army.supply)}%</div>${targetButtons ? `<div class="corps-targets">${targetButtons}</div>` : enemies.length ? '' : '<div class="corps-hint">与邻国交战后方可进攻</div>'}</div>`;
+        const template = window.ATLAS_TEMPLATES
+          ? window.ATLAS_TEMPLATES.of(army.template)
+          : { label: '步兵师', note: '' };
+        return `<div class="corps-row"><div class="corps-head"><span class="corps-name">${escape(army.name)}</span><span class="corps-stat">${army.divisions} 师 · 士气 ${Math.round(army.morale)}</span></div><div class="corps-meta">驻 ${escape(region?.name || army.region)} · 补给 ${Math.round(army.supply)}% · <span class="corps-tpl" title="${escape(template.note)}">${escape(template.label)}</span></div>${targetButtons ? `<div class="corps-targets">${targetButtons}</div>` : enemies.length ? '' : '<div class="corps-hint">与邻国交战后方可进攻</div>'}</div>`;
       })
       .join('');
     const recruit = war.canRecruit(state);
@@ -338,7 +341,7 @@
       enemies.length && front.length
         ? `<div class="front-row"><span>战线 <b>${frontHeld}</b> / ${front.length} 省有驻军</span><button class="front-fill" data-cmd="hold-line" title="把多余军团调到无人驻守的前线省份">自动填线</button></div>`
         : '';
-    return `<div class="panel-section war-section"><div class="section-heading"><span>陆军</span><small>${status.divisions} 师 · ${status.provinces} 个地区</small></div><div class="war-status"><span>交战：${enemies.length ? enemies.map((code) => escape(shownCountry(code).short)).join('、') : '无'}</span><span>伤亡：${fmt(status.casualties)} 师</span><span>兵员：${fmt(status.manpower)}</span></div>${frontLine}${enemyTech ? `<div class="war-tech">对手技术：${enemyTech}</div>` : ''}<div class="corps-list">${corps || '<div class="corps-hint">尚无军团。征召一支开始作战。</div>'}</div><div class="war-actions"><button class="button compact" data-cmd="recruit" ${recruit.ok ? '' : 'disabled'} title="${escape(recruit.ok ? '组建一支新军团' : recruit.message)}">征召军团 · ${war.recruitCost(state)}</button><details class="war-declare-box"><summary>宣战…</summary><div class="war-declare-list">${belligerents}</div></details></div>${status.lastBattle ? `<div class="battle-card ${status.lastBattle.won ? 'won' : 'lost'}"><div class="battle-title">${escape(status.lastBattle.regionName)} · ${status.lastBattle.won ? '攻占' : '受阻'}</div><div class="battle-nums">战力 ${fmt(status.lastBattle.attackPower)} 对 ${fmt(status.lastBattle.defendPower)}　比值 ${status.lastBattle.ratio}　地形 ${escape(status.lastBattle.terrain)}</div><div class="battle-loss">损失 ${status.lastBattle.losses.attacker} 个师 · 敌方 ${status.lastBattle.losses.defender}</div></div>` : ''}</div>`;
+    return `<div class="panel-section war-section"><div class="section-heading"><span>陆军</span><small>${status.divisions} 师 · ${status.provinces} 个地区</small></div><div class="war-status"><span>交战：${enemies.length ? enemies.map((code) => escape(shownCountry(code).short)).join('、') : '无'}</span><span>伤亡：${fmt(status.casualties)} 师</span><span>兵员：${fmt(status.manpower)}</span></div>${frontLine}${enemyTech ? `<div class="war-tech">对手技术：${enemyTech}</div>` : ''}<div class="corps-list">${corps || '<div class="corps-hint">尚无军团。征召一支开始作战。</div>'}</div><div class="war-actions"><details class="recruit-box"><summary class="button compact" title="选择兵种后征召">征召军团 ▾</summary><div class="recruit-list">${(window.ATLAS_TEMPLATES ? window.ATLAS_TEMPLATES.status() : []).map((tpl) => { const quote = war.canRecruit(state, state.player, tpl.id); return `<button class="recruit-opt" data-cmd="recruit-tpl" data-tpl="${escape(tpl.id)}" ${quote.ok ? '' : 'disabled'} title="${escape(quote.ok ? tpl.note : quote.message)}"><strong>${escape(tpl.label)}</strong><small>${escape(tpl.note)}</small><em>${quote.divisions} 师 · ${quote.cost} 国库</em></button>`; }).join('')}</div></details><details class="war-declare-box"><summary>宣战…</summary><div class="war-declare-list">${belligerents}</div></details></div>${status.lastBattle ? `<div class="battle-card ${status.lastBattle.won ? 'won' : 'lost'}"><div class="battle-title">${escape(status.lastBattle.regionName)} · ${status.lastBattle.won ? '攻占' : '受阻'}</div><div class="battle-nums">战力 ${fmt(status.lastBattle.attackPower)} 对 ${fmt(status.lastBattle.defendPower)}　比值 ${status.lastBattle.ratio}　地形 ${escape(status.lastBattle.terrain)}</div><div class="battle-loss">损失 ${status.lastBattle.losses.attacker} 个师 · 敌方 ${status.lastBattle.losses.defender}</div></div>` : ''}</div>`;
   }
   function renderPanel() {
     const host = $('country-panel'),
@@ -1316,6 +1319,15 @@
       }
       case 'hold-line': {
         const out = window.ATLAS_WAR.holdLine(state);
+        toast(out.message, out.ok ? 'success' : 'error');
+        if (out.ok) {
+          autoSave();
+          render();
+        }
+        break;
+      }
+      case 'recruit-tpl': {
+        const out = window.ATLAS_WAR.recruit(state, null, btn.dataset.tpl);
         toast(out.message, out.ok ? 'success' : 'error');
         if (out.ok) {
           autoSave();

@@ -193,6 +193,7 @@
         divisions: take,
         morale: 80,
         supply: 100,
+        template: 'infantry',
       };
     };
     for (let i = 0; i < mainCount; i++) push(pool[i % pool.length] || homeSlot, per);
@@ -450,7 +451,9 @@
         ? window.ATLAS_LEADERS.bonusFor(state, army.id)
         : { attackMul: 0, defenceMul: 0 };
     const commandFactor = 1 + (role === 'defence' ? command.defenceMul || 0 : command.attackMul || 0);
-    return committed * 11 * morale * (0.55 + 0.45 * supply) * terrainFactor * techFactor * readiness * commandFactor;
+    const tpl = typeof window.ATLAS_TEMPLATES?.bonusOf === 'function' ? window.ATLAS_TEMPLATES.bonusOf(army) : { attackMul: 0, defenceMul: 0 };
+    const tplFactor = 1 + (role === 'defence' ? tpl.defenceMul || 0 : tpl.attackMul || 0);
+    return committed * 11 * morale * (0.55 + 0.45 * supply) * terrainFactor * techFactor * readiness * commandFactor * tplFactor;
   }
 
   function fight(state, armyId, regionId) {
@@ -557,7 +560,10 @@
     const war = ensure(state);
     const total = Object.values(war.armies)
       .filter((army) => army.owner === state.player)
-      .reduce((n, army) => n + army.divisions, 0);
+      .reduce((n, army) => {
+        const tpl = typeof window.ATLAS_TEMPLATES?.bonusOf === 'function' ? window.ATLAS_TEMPLATES.bonusOf(army) : { upkeepMul: 1 };
+        return n + army.divisions * (tpl.upkeepMul || 1);
+      }, 0);
     const atWarNow = enemiesOf(state, state.player).length > 0;
     return round(total * MONTHLY_UPKEEP_PER_DIVISION + (atWarNow ? 3 : 0));
   }
@@ -699,22 +705,24 @@
     return Math.max(4, Math.round(RECRUIT_COST * (1 - discount)));
   }
 
-  function canRecruit(state, code = state.player) {
+  function canRecruit(state, code = state.player, template = 'infantry') {
     const war = ensure(state);
     if (!armiesOf(state, code).length && war.manpower?.[code] <= 0)
       return { ok: false, message: '已经没有可征召的兵员。' };
     const count = armiesOf(state, code).length;
     if (count >= MAX_ARMIES + 2) return { ok: false, message: '军团数量已达上限。' };
-    const cost = recruitCost(state);
+    const tpl = window.ATLAS_TEMPLATES;
+    const cost = tpl ? tpl.costFor(template, recruitCost(state)) : recruitCost(state);
     if (state.treasury < cost)
       return { ok: false, message: `组建军团需要 ${cost} 国库。` };
+    const divisions = tpl ? tpl.divisionsFor(template, RECRUIT_DIVISIONS) : RECRUIT_DIVISIONS;
     const pool = war.manpower?.[code] ?? 0;
-    if (pool < RECRUIT_DIVISIONS) return { ok: false, message: '预备兵员不足。' };
-    return { ok: true, message: '可以征召。', cost, divisions: RECRUIT_DIVISIONS };
+    if (pool < divisions) return { ok: false, message: '预备兵员不足。' };
+    return { ok: true, message: '可以征召。', cost, divisions, template };
   }
 
-  function recruit(state, regionId) {
-    const check = canRecruit(state);
+  function recruit(state, regionId, template = 'infantry') {
+    const check = canRecruit(state, state.player, template);
     if (!check.ok) return check;
     const war = ensure(state);
     const profile = sim().getCountry(state.player);
@@ -738,8 +746,14 @@
       divisions: check.divisions,
       morale: 70,
       supply: 100,
+      template: window.ATLAS_TEMPLATES ? template : undefined,
     };
-    return { ok: true, message: `新编军团已在${regionOf(state, region)?.name || region}组建。`, army: war.armies[id] };
+    const tplLabel = window.ATLAS_TEMPLATES ? window.ATLAS_TEMPLATES.of(template).label : '';
+    return {
+      ok: true,
+      message: `新编${tplLabel}已在${regionOf(state, region)?.name || region}组建。`,
+      army: war.armies[id],
+    };
   }
 
   function initialise(state) {
@@ -777,6 +791,11 @@
     recruitCost,
     frontLine,
     holdLine,
+    retrain: (state, armyId, id) => {
+      const army = ensure(state).armies[armyId];
+      if (!army) return { ok: false, message: '找不到这支部队。' };
+      return window.ATLAS_TEMPLATES.retrain(state, army, id);
+    },
     RECRUIT_COST,
     MAX_ARMIES,
   };

@@ -72,3 +72,16 @@
 .front-row b{color:#41523e;font:12px var(--mono)}
 .front-fill{padding:3px 8px;border:1px solid #cbbd9d;border-radius:2px;background:#f8f2e2;color:#7a6234;font-size:9px}
 .front-fill:hover{border-color:#b3a07a;background:#f1e6c8}
+
+/* Division templates. */
+.corps-tpl{color:#8a7c5e}
+.recruit-box{position:relative}
+.recruit-box summary{list-style:none;display:inline-flex;cursor:pointer}
+.recruit-box summary::-webkit-details-marker{display:none}
+.recruit-list{position:absolute;bottom:34px;left:0;z-index:9;width:220px;display:flex;flex-direction:column;gap:4px;padding:6px;border:1px solid #e0d9c8;border-radius:3px;background:#fdfbf5;box-shadow:0 6px 20px #2a2a2018}
+.recruit-opt{padding:6px 8px;border:1px solid #e6e0cf;border-radius:2px;background:#fdfcf8;text-align:left}
+.recruit-opt:hover:not(:disabled){border-color:#c0b28c;background:#fbf5e6}
+.recruit-opt:disabled{opacity:.5;cursor:not-allowed}
+.recruit-opt strong{display:block;color:#4c5547;font:12px var(--serif)}
+.recruit-opt small{display:block;margin-top:2px;color:#8e8878;font-size:9px}
+.recruit-opt em{display:block;margin-top:3px;color:#7d8a72;font-size:9px;font-style:normal}
